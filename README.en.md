@@ -112,7 +112,7 @@ The only combination that has been **actually run end-to-end and fully self-chec
 | Architecture | `aarch64` | **arm64 only.** x86_64 unverified; the natives and NDK layout here are aarch64-only |
 | Android | **16** (SDK 36) | Unverified: Android 8–15 and 17+ |
 | Termux | `0.119.0-beta.3` | From F-Droid. Play Store build unverified (generally obsolete) |
-| Node.js | **v26.13.0** (ABI 147) | Requires ≥ **24.9.0** (dsh’s own engines). Unverified: Node 20 / 22 / 24.0–24.8 |
+| Node.js | **v26.14.0** (ABI 147) | Requires ≥ **26.13.1** (upstream engines is `^24.22.3 \|\| >=26.13.1`; we only validate 26.x). Unverified: Node 20 / 22 / 24.x |
 | npm | `12.2.2` | |
 | pnpm | `12.18.0` | Needed for plugin management |
 | clang | `21.1.8` | Needed to compile the natives |
@@ -165,7 +165,7 @@ package@version + dsh version). Its client bundle builds and loads on 0.3.0-rc.1
 | 6 | **Android 12+ phantom process killer** | Background `node` may be reaped — "it worked, then suddenly the connection dropped" | `termux-wake-lock` plus Settings → Apps → Termux → Battery → Unrestricted. Reduces the chance only; cannot be disabled |
 | 7 | **Document preview/conversion unavailable** | docx / xlsx / pptx / pdf preview and conversion fail (`libreoffice-kit` needs `libreoffice`) | None. Installing `libreoffice` on Termux is effectively impossible; use proot Ubuntu for this |
 | 8 | **aarch64 only** | x86_64 / armv7 devices cannot use these natives or the NDK layout | None. Use proot Ubuntu (has linux-arm64-gnu prebuilds) |
-| 9 | **Sensitive to the Node major version** | Node < 24.9.0 unverified (dsh engines is `>=24.9.0`); `internal/modules/*` changed shape around 24.12 and patch 09's fallback assumes 24+ | Use the latest `pkg install nodejs-lts`; rebuild the natives via `install.sh` after a Node major upgrade |
+| 9 | **Sensitive to the Node major version** | Node < 26.13.1 unverified; `internal/modules/*` changed shape around 24.12, patch 09's fallback assumes 24.9+, and 0.3 raises the floor to 26.13.1 | Use `pkg install nodejs` (26.x); rebuild the natives via `install.sh` after a Node major upgrade |
 | 10 | **Large install footprint** | Full dsh is ~**750 MB** (includes `@img/sharp-wasm32` WASM artifacts); `~/.dsh` ~8 MB | Cannot be meaningfully reduced; low-storage devices should use Plan B's layered variant |
 | 11 | **Auth cookie is `SameSite=Strict`** | Opening the Web UI via an external app handoff yields 401 | Paste the URL into the address bar manually, or reload once. No `SameSite=Lax` patch is shipped (that would weaken CSRF protection) |
 
@@ -236,7 +236,7 @@ Profile plugins are pinned to the dsh version as well: packages you installed in
 | **Document preview/conversion** | No `libreoffice` | proot Ubuntu |
 | **No compilation at all** | Plan A needs clang / cmake / NDK sysroot | Plan B, or proot Ubuntu |
 | **Non-arm64 device** | The natives and NDK layout are aarch64-only | proot Ubuntu |
-| **Node < 24.9.0** | Unverified; `internal/modules/*` shape differs | Upgrade Node, or proot Ubuntu |
+| **Node < 26.13.1** | Unverified; `internal/modules/*` shape differs | `pkg install nodejs`, or proot Ubuntu |
 | **Handing it to non-technical users** | It requires reading terminal errors | A packaged APK |
 
 ---

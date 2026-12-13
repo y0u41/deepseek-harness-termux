@@ -114,7 +114,7 @@ kill "$(cat ~/.dsh-web.pid 2>/dev/null)"
 | 设备架构 | `aarch64` | **仅 arm64**。x86_64 未验证，且本仓库的原生产物与 NDK 布局只覆盖 aarch64 |
 | Android 版本 | **16**（SDK 36） | 未验证：Android 8–15。docs 声称 8+ 可用，本仓库未实测 |
 | Termux 版本 | `0.119.0-beta.3` | 来自 F-Droid。Google Play 版未验证（通常已废弃） |
-| Node.js | **v26.13.0**（ABI 147） | 要求 ≥ **24.9.0**（dsh 自身 engines）。未验证：Node 20 / 22 / 24.0–24.8 |
+| Node.js | **v26.14.0**（ABI 147） | 要求 ≥ **26.13.1**（上游 engines 为 `^24.22.3 \|\| >=26.13.1`，Termux 侧只按 26.x 校验）。未验证：Node 20 / 22 / 24.x |
 | npm | `12.2.2` | |
 | pnpm | `12.18.0` | 插件管理需要 |
 | clang | `21.1.8` | 编译原生模块需要 |
@@ -166,7 +166,7 @@ bundle 在 0.3.0-rc.1 上可正常构建/加载，但仍建议等上游发布 0.
 | 6 | **Android 12+ phantom process killer** | 后台 `node` 可能被系统回收，表现为"用着用着突然连不上" | `termux-wake-lock` + 设置里把 Termux 电池优化设为"无限制"。只能降低概率，无法关闭 |
 | 7 | **文档预览/转换不可用** | docx / xlsx / pptx / pdf 的预览与格式转换失败（`libreoffice-kit` 缺 `libreoffice`） | 无。Termux 上装 `libreoffice` 基本无解；需要此功能请走 proot Ubuntu |
 | 8 | **仅覆盖 aarch64** | x86_64 / armv7 设备无法使用本仓库的原生产物与 NDK 布局 | 无。换 proot Ubuntu（有 linux-arm64-gnu 预编译产物） |
-| 9 | **Node 主版本敏感** | Node < 24.9.0 未验证（dsh 的 engines 就是 `>=24.9.0`）；`internal/modules/*` 形状在 24.12 附近有变化 | 用 `pkg install nodejs-lts` 的最新版；升级 Node 大版本后重跑 `install.sh` 重编原生模块 |
+| 9 | **Node 主版本敏感** | Node < 26.13.1 未验证；`internal/modules/*` 形状在 24.12 附近变化过，补丁 09 的降级路径依赖 24.9+，0.3 起门槛提到 26.13.1 | 用 `pkg install nodejs`（26.x）；升级 Node 大版本后重跑 `install.sh` 重编原生模块 |
 | 10 | **安装体积大** | 完整 dsh 约 **750 MB**（含 `@img/sharp-wasm32` 的 WASM 产物）；`~/.dsh` 约 8 MB | 无法显著减小；空间不足的设备建议用方案 B 的分层变体 |
 | 11 | **认证 cookie 为 `SameSite=Strict`** | 从外部 App 跳转打开 Web UI 会得到 401 | 手动粘贴 URL 进地址栏，或打开后刷新一次。未做 `SameSite=Lax` 改动（那会削弱 CSRF 防护） |
 
@@ -237,7 +237,7 @@ Android 12+ phantom process killer 无法关闭，只能 `termux-wake-lock` + �
 | **需要文档预览/转换** | 缺 `libreoffice` | proot Ubuntu（`apt install libreoffice`） |
 | **不想碰编译** | 方案 A 需要 clang / cmake / NDK sysroot | 方案 B 预编译包，或 proot Ubuntu |
 | **设备非 arm64** | 原生产物与 NDK 布局只覆盖 aarch64 | proot Ubuntu |
-| **Node < 24.9.0** | 未验证，`internal/modules/*` 形状不同 | 升级 Node，或 proot Ubuntu |
+| **Node < 26.13.1** | 未验证，`internal/modules/*` 形状不同 | `pkg install nodejs`，或 proot Ubuntu |
 | **给不懂技术的人用** | 需要能读终端报错 | 封装 APK |
 
 ---
