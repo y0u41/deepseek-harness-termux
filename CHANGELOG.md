@@ -4,6 +4,38 @@
 补丁发布号递增表示"同一上游 dsh 版本上的仓库更新"；上游在同一 minor 内推进 RC（rc.3 → rc.5）
 时前缀 `0.2.2` 不变，只递增发布号。升级方式见 README 的「升级与卸载」。
 
+## v0.3.0-termux.1 — 2026-12-13
+
+上游适配版本从 `0.2.2-rc.5`（仍是 npm `latest`）升级到 **`0.3.0-rc.1`**
+（npm `next` tag，2026-12-12 发布）。这是一次大版本：Cordis ~4.1 → ~4.2、
+Session/Agent API 重构、新增连接器/代码审阅/时间线/侧栏对话等。
+
+### 补丁变化（12 个中 2 个需要动）
+
+- **03 `dsh-subprocess-local`**：上游构建哈希改名，
+  `lib/runner-launch-CKTiL8M8.js` → `lib/runner-launch-2f_K_dxk.js`。
+  仅替换补丁里的目标文件名，逻辑未变。
+- **07 `dsh-sandbox-local`**：0.3.0 把 bwrap 逻辑拆到新包
+  `@deepseek-ai/dsh-util-bwrap`，原补丁 9 个 hunk 中 4 个失效。
+  已按新结构重写 proot runner（`prootProfileArgs` / `defaultProbeProot` /
+  `PLATFORM_CHAINS.android` / `DENIAL_SIGNATURES` / `RUNNER_FAILURE_RULES` /
+  `runnerArgv` / `probeRunner`），同时保留了旧补丁里“部分强制”的语义。
+- 其余 10 个补丁在 0.3.0-rc.1 上 `-F0` 干净应用；
+  `koffi@3.1.1`、`node-pty@1.2.0-beta.15`、`node-addon-system@0.1.2` 未变，
+  所以补丁 11、koffi 与 prebuilt 原生二进制不受影响。
+
+### 其他变更
+
+- Node 门槛跟进上游 engines：`^24.22.3 || >=26.13.1`，Termux 侧按 `>=26.13.1` 校验
+  （install.sh / healthcheck.sh / prebuilt/install.js / CI 同步）。
+- 版本常量统一为 `0.3.0-rc.1`；仓库版本 `0.3.0-termux.1`。
+
+### 已知影响
+
+- 0.3.0 刚发布，第三方 profile 插件尚未跟进。例如 `dsh-web-mobile` 的 peer 仍为
+  `>=0.2.2-rc.1 <0.3.0-0`，升级后会被 exact-version 校验判为不兼容而禁用；
+  依赖 `cordis ~4.1.0` 的插件（如 `dsh-pet`）同理。等作者发布 0.3 兼容版后重装即可。
+
 ## v0.2.2-termux.4 — 2026-11-20
 
 上游适配版本从 `0.2.2-rc.3` 升级到 `0.2.2-rc.5`（npm 的 `latest` 与 `next` tag 现在都指向 rc.5）。

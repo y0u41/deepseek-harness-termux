@@ -1,6 +1,6 @@
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -15,6 +15,34 @@
+@@ -17,6 +17,34 @@
  * @module @deepseek-ai/dsh-sandbox-local/profiles
  */
  /**
@@ -32,10 +32,10 @@
 +	return args;
 +}
 +/**
- * Build the bwrap profile arguments for one file-effect policy.
- * @param policy - file-effect policy to express as bwrap mounts.
- * @returns profile arguments before the trailing separator and command argv.
-@@ -126,6 +154,24 @@
+ * Build the Landlock launcher grants for one file-effect policy.
+ * @param policy - file-effect policy to express as Landlock allow-list grants.
+ * @returns launcher grant arguments before the trailing separator and command argv.
+@@ -105,6 +133,24 @@
  	}).status === 0;
  }
  /**
@@ -60,7 +60,7 @@
  * Functional Seatbelt probe: apply the real `read-only` profile through
  * `sandbox-exec -p` and run `true` under it — exit 0 means the kernel
  * accepted and enforced the profile (`sandbox-exec` exits non-zero when
-@@ -186,6 +232,7 @@
+@@ -165,6 +211,7 @@
  */
  const PLATFORM_CHAINS = {
  	linux: ["bwrap", "landlock"],
@@ -68,7 +68,7 @@
  	darwin: ["seatbelt"],
  	win32: ["windows-acl"]
  };
-@@ -201,6 +248,7 @@
+@@ -180,6 +227,7 @@
  const STATIC_ENFORCEMENT = {
  	bwrap: "full",
  	landlock: "full",
@@ -76,28 +76,27 @@
  	seatbelt: "full",
  	"windows-acl": "partial"
  };
-@@ -220,6 +268,7 @@
+@@ -199,6 +247,7 @@
  const DENIAL_SIGNATURES = {
- 	bwrap: ["read-only file system"],
+ 	bwrap: BWRAP_DENIAL_SIGNATURES,
  	landlock: ["permission denied"],
 +	proot: ["read-only file system", "permission denied"],
  	seatbelt: ["operation not permitted"],
  	"windows-acl": [
  		"access is denied",
-@@ -244,6 +293,7 @@
+@@ -223,6 +272,7 @@
  */
  const RUNNER_FAILURE_RULES = {
- 	bwrap: [{ fatalSignatures: ["bwrap: "] }],
+ 	bwrap: BWRAP_RUNNER_FAILURE_RULES,
 +	proot: [{ fatalSignatures: ["proot: ", "proot warning: "] }],
  	landlock: [{
  		allowedExitCodes: [LAUNCHER_FAILURE_EXIT],
  		fatalSignatures: [`${LAUNCHER_BIN}: `],
-@@ -334,11 +384,12 @@
- 			runnerFailureRules: [{ fatalSignatures: this.configuredRunnerFailureSignatures }]
+@@ -314,10 +364,11 @@
  		});
  		const selected = this.selectRunner(policy.mode);
-+		const separator = selected.runner === "proot" ? [] : ["--"];
  		const runnerArgv = this.runnerArgv(selected.runner, policy);
++		const separator = selected.runner === "proot" ? [] : ["--"];
  		return Promise.resolve({
  			argv: [
  				...runnerArgv,
@@ -106,15 +105,15 @@
  				...argv
  			],
  			enforcement: selected.enforcement,
-@@ -350,6 +401,7 @@
+@@ -355,6 +406,7 @@
  	runnerArgv(runner, policy) {
  		switch (runner) {
- 			case "bwrap": return ["bwrap", ...bwrapProfileArgs(policy)];
+ 			case "bwrap": return bwrapRunnerArgv(policy);
 +			case "proot": return ["proot", ...prootProfileArgs(policy)];
  			case "landlock": return [this.landlockLauncher(), ...landlockProfileArgs(policy)];
  			case "seatbelt": return [this.seatbeltExec(), ...seatbeltProfileArgs(policy)];
  			case "windows-acl": return this.windowsAclRunnerArgv(policy);
-@@ -548,6 +600,7 @@
+@@ -553,6 +605,7 @@
  	probeRunner(runner) {
  		switch (runner) {
  			case "bwrap": return (this.internals.probeBwrap ?? (() => defaultProbeBwrap(this.probeTimeoutMs)))() ? "full" : "unusable";

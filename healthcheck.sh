@@ -81,10 +81,10 @@ if command -v node >/dev/null 2>&1; then
     NODE_V="$(node -v 2>/dev/null)"
     NODE_MAJOR="$(printf '%s' "${NODE_V#v}" | cut -d. -f1)"
     NODE_MINOR="$(printf '%s' "${NODE_V#v}" | cut -d. -f2)"
-    if [ "${NODE_MAJOR:-0}" -gt 24 ] 2>/dev/null || { [ "${NODE_MAJOR:-0}" -eq 24 ] && [ "${NODE_MINOR:-0}" -ge 9 ]; } 2>/dev/null; then
+    if [ "${NODE_MAJOR:-0}" -gt 26 ] 2>/dev/null || { [ "${NODE_MAJOR:-0}" -eq 26 ] && [ "${NODE_MINOR:-0}" -ge 13 ]; } 2>/dev/null; then
         ok "Node $NODE_V (ABI $(node -p 'process.versions.modules' 2>/dev/null), $(node -p 'process.arch' 2>/dev/null))"
     else
-        bad "Node $NODE_V is below dsh's requirement (>=24.9.0) — pkg install nodejs-lts"
+        bad "Node $NODE_V is below dsh 0.3's requirement (>=26.13.1) — pkg install nodejs"
     fi
 else
     bad "node not found"

@@ -39,7 +39,7 @@ for arg in "$@"; do
             echo "                      upgrading from an older dsh-termux release)"
             echo ""
             echo "Environment:"
-            echo "  DSH_VERSION=<ver>   dsh version to install (default: 0.2.2-rc.5)"
+            echo "  DSH_VERSION=<ver>   dsh version to install (default: 0.3.0-rc.1)"
             echo "  DSH_SKIP_PRECHECK=1 skip environment validation (unsupported)"
             exit 0
             ;;
@@ -93,10 +93,10 @@ preflight() {
     esac
 
     # 3) Node version ---------------------------------------------------------
-    # dsh's own engines field is >=24.9.0. The internal-modules shape and the
-    # --expose-internals fallback (patches 09/10) are only validated there, so
-    # do not guess: warn when node is absent (step 0 installs nodejs-lts) and
-    # fail when it is present but too old.
+    # dsh 0.3's engines field is ^24.22.3 || >=26.13.1. The internal-modules
+    # shape and the --expose-internals fallback (patches 09/10) are only
+    # validated there, so do not guess: warn when node is absent (step 0
+    # installs nodejs-lts) and fail when it is present but too old.
     if ! command -v node >/dev/null 2>&1; then
         echo "  [WARN] node not found — will install nodejs-lts in step 0"
     else
@@ -104,9 +104,9 @@ preflight() {
         nv="$(node -v 2>/dev/null | sed 's/^v//')"
         major="$(printf '%s' "$nv" | cut -d. -f1)"
         minor="$(printf '%s' "$nv" | cut -d. -f2)"
-        if [ -z "$major" ] || [ "$major" -lt 24 ] 2>/dev/null \
-            || { [ "$major" -eq 24 ] && [ "${minor:-0}" -lt 9 ]; } 2>/dev/null; then
-            echo "  [ERROR] Node $nv is too old (dsh requires >= 24.9.0)."
+        if [ -z "$major" ] || [ "$major" -lt 26 ] 2>/dev/null \
+            || { [ "$major" -eq 26 ] && [ "${minor:-0}" -lt 13 ]; } 2>/dev/null; then
+            echo "  [ERROR] Node $nv is too old (dsh 0.3 requires >= 26.13.1)."
             echo "          pkg install -y nodejs-lts   # then re-run this script"
             fatal=1
         else
@@ -497,7 +497,7 @@ echo "==> [3/10] Installing @deepseek-ai/dsh globally (no scripts)..."
 # day upstream published a new version, every patch would fail to apply and the
 # user got an install that crashed at boot with a success exit code.
 # Override deliberately: DSH_VERSION=0.2.3 bash install.sh
-: "${DSH_VERSION:=0.2.2-rc.5}"
+: "${DSH_VERSION:=0.3.0-rc.1}"
 export DSH_VERSION
 case "$DSH_VERSION" in
     *[!0-9A-Za-z.+-]*)
@@ -818,6 +818,18 @@ elif node --expose-internals "$DSH_DIR/lib/bin.js" plugin --profile web add gith
 else
     echo "  [WARN] dsh plugin add failed. Install it manually later with:"
     echo "    $PLUGIN_CMD"
+fi
+
+# dsh 0.3.0 起对 profile 插件做 exact-version 校验。dsh-web-mobile 的 peer 仍写着
+# >=0.2.2-rc.1 <0.3.0-0，会被拒绝加载；本仓库的核心用途就是手机端 UI，所以这里
+# 显式授予精确版本豁免（仅对 该包@该版本 + $DSH_VERSION 生效），并把风险说清楚。
+MOBILE_PKG="$WEB_PROFILE_DIR/node_modules/dsh-web-mobile/package.json"
+if [ -f "$MOBILE_PKG" ]; then
+    MOBILE_VER="$(node -p "require('$MOBILE_PKG').version" 2>/dev/null || true)"
+    if [ -n "$MOBILE_VER" ] && node --expose-internals "$DSH_DIR/lib/bin.js" plugin --profile web allow-version "dsh-web-mobile@$MOBILE_VER" --dsh-version "$DSH_VERSION" --accept-risk >/dev/null 2>&1; then
+        echo "  [OK] dsh-web-mobile@$MOBILE_VER 已获精确版本豁免（dsh $DSH_VERSION）"
+        echo "  [WARN] 该插件仍声明 <0.3.0-0；若移动端布局异常，等上游发布 0.3 兼容版"
+    fi
 fi
 
 # ── Step 8: Verify environment ───────────────────────────────────────────────

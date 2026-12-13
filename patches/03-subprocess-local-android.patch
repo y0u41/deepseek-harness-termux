@@ -9,8 +9,8 @@
  			else if (observed.complete === true && root?.started === this.rootIdentity?.started && root !== void 0) {
  				const foreground = this.inspector.foregroundPgid(this.pid);
  				state = foreground === void 0 ? "unknown" : foreground === this.pid ? shell.state : "busy";
---- a/lib/runner-launch-CKTiL8M8.js
-+++ b/lib/runner-launch-CKTiL8M8.js
+--- a/lib/runner-launch-2f_K_dxk.js
++++ b/lib/runner-launch-2f_K_dxk.js
 @@ -675,7 +675,7 @@
  * @returns Platform process inspector.
  */

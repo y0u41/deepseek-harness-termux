@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  DSH_VERSION: "0.2.2-rc.5"
+  DSH_VERSION: "0.3.0-rc.1"
 
 jobs:
   syntax:
@@ -83,13 +83,13 @@ jobs:
           fi
           echo "OK: 没有 @latest"
 
-      - name: Node 门槛一致（>=24.9.0）
+      - name: Node 门槛一致（>=26.13.1）
         run: |
           set -euo pipefail
           fail=0
-          grep -q '24, 9, 0\|24\.9\.0' prebuilt/install.js || { echo "::error file=prebuilt/install.js::Node 门槛不是 24.9.0"; fail=1; }
-          grep -q '>=24\.9\.0\|>= 24\.9\.0' prebuilt/package.json || { echo "::error file=prebuilt/package.json::engines 不是 >=24.9.0"; fail=1; }
-          grep -q '24\.9' healthcheck.sh || { echo "::error file=healthcheck.sh::Node 门槛未更新"; fail=1; }
+          grep -q '26, 13, 1\|26\.13\.1' prebuilt/install.js || { echo "::error file=prebuilt/install.js::Node 门槛不是 26.13.1"; fail=1; }
+          grep -q '>=26\.13\.1\|>= 26\.13\.1' prebuilt/package.json || { echo "::error file=prebuilt/package.json::engines 不是 >=26.13.1"; fail=1; }
+          grep -q '26\.13' healthcheck.sh || { echo "::error file=healthcheck.sh::Node 门槛未更新"; fail=1; }
           exit $fail
 
       - name: 每个补丁都在 targets.json 里登记
@@ -117,7 +117,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
 
       - name: 拉取 pin 版本的原始包并逐个 dry-run
         run: |
@@ -126,7 +126,7 @@ jobs:
           node - <<'EOF' > /tmp/pkgs/list.tsv
           const t = require("./patches/targets.json").patches;
           for (const [file, meta] of Object.entries(t)) {
-            const ver = meta.version || process.env.DSH_VERSION || "0.2.2-rc.5";
+            const ver = meta.version || process.env.DSH_VERSION || "0.3.0-rc.1";
             console.log(`${file}\t${meta.package}\t${ver}`);
           }
           EOF
