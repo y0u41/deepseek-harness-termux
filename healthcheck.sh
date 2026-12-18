@@ -193,13 +193,14 @@ for mod in node-pty koffi; do
 done
 
 # flock (session write lease) — android-arm64 N-API addon via the shim package
-if ( cd "$DSH_DIR" && DSH_PROBE_FILE="${PROBE_DIR:-$TMPDIR}/flock-probe" node --input-type=module -e '
+FLOCK_PROBE_OUT="$( cd "$DSH_DIR" && DSH_PROBE_FILE="${PROBE_DIR:-$TMPDIR}/flock-probe" node --input-type=module -e '
 import { tryLockExclusive } from "@deepseek-ai/node-addon-system/flock";
 import { openSync } from "node:fs";
 const fd = openSync(process.env.DSH_PROBE_FILE, "w");
 await tryLockExclusive(fd);
 console.log("FLOCK_OK");
-' 2>/dev/null | grep -q FLOCK_OK ); then
+' 2>/dev/null || true )"
+if grep -q FLOCK_OK <<<"$FLOCK_PROBE_OUT"; then
     ok "flock android-arm64 loads (session write lock functional)"
 else
     bad "flock android-arm64 fails — session writes will fail (re-run: bash install.sh)"
@@ -360,7 +361,8 @@ s.on("error",    () => process.exit(1));
 
 if port_open "$DEFAULT_PORT"; then
     ok "127.0.0.1:$DEFAULT_PORT is accepting connections (dsh web appears to be running)"
-    if curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:$DEFAULT_PORT/" 2>/dev/null | grep -q '^401$'; then
+    HTTP_CODE="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:$DEFAULT_PORT/" 2>/dev/null || true)"
+    if [ "$HTTP_CODE" = "401" ]; then
         ok "unauthenticated request correctly rejected with 401"
     fi
 else

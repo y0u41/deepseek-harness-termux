@@ -5,7 +5,7 @@
 # (run install.sh once). Produces two tarballs:
 #   dsh-termux.tgz        (layered,  ~360 KB) — small; postinstall pulls dsh
 #                          from the npm registry (with npmjs→npmmirror fallback)
-#   dsh-termux-full.tgz   (vendored, ~55 MB)  — fully offline; bundles the
+#   dsh-termux-full.tgz   (vendored, ~110 MB) — fully offline; bundles the
 #                          entire patched dsh + node_modules incl. natives
 #
 # Install them on another arm64 device with:
@@ -140,6 +140,23 @@ build_full() {
     # the whole patched install (lib, config, node_modules incl. natives)
     cp -a "$DSH_DIR/." "$FULL_PKG/"
 
+    # The live ripgrep shim points at the system rg via an absolute symlink.
+    # npm strips symlinks that escape the package when installing a tarball,
+    # leaving @vscode/ripgrep unresolved. Replace it with a tiny wrapper so the
+    # vendored install stays self-contained (patch 08's fallback still works,
+    # but the shim is what keeps @vscode/ripgrep itself happy).
+    RG_SHIM_REL="node_modules/@vscode/ripgrep-android-arm64/bin/rg"
+    if [ -L "$FULL_PKG/$RG_SHIM_REL" ]; then
+        RG_TARGET="$(readlink -f "$FULL_PKG/$RG_SHIM_REL")"
+        SH_BIN="$(command -v sh)"
+        # Remove the symlink FIRST: `> symlink` would follow it and clobber
+        # the system rg binary outside the staging tree.
+        rm -f "$FULL_PKG/$RG_SHIM_REL"
+        printf '#!%s\nexec %s "$@"\n' "$SH_BIN" "$RG_TARGET" > "$FULL_PKG/$RG_SHIM_REL"
+        chmod 755 "$FULL_PKG/$RG_SHIM_REL"
+        echo "    -> ripgrep shim converted to wrapper script ($RG_TARGET)"
+    fi
+
     # node-pty's install script (prebuild.js) exits 0 only when
     # prebuilds/<platform>-<arch>/ exists — otherwise npm falls back to
     # node-gyp rebuild and tries to COMPILE. Mirror the binary there so a
@@ -185,20 +202,45 @@ build_full() {
     # bundled node_modules without re-fetching — same as the reference package)
     node -e "
         const fs = require('fs');
+        const path = require('path');
         const p = '$FULL_PKG/package.json';
         const j = JSON.parse(fs.readFileSync(p, 'utf8'));
         j.name = 'dsh-termux';
         if (!process.env.REL_VERSION) throw new Error('REL_VERSION is not exported');
         j.version = process.env.REL_VERSION;
         j.bin = { dsh: 'lib/bin.js', 'dsh-termux': 'lib/bin.js' };
-        j.bundleDependencies = Object.keys(j.dependencies || {});
+        // The Android platform shims are injected by install.sh outside the
+        // upstream dependency graph. If they are merely sitting in the
+        // tarball's node_modules, npm's reify treats them as unresolvable
+        // packages and tries to fetch them from the registry (404). Declare
+        // them as optionalDependencies so they travel as real bundled deps;
+        // os/cpu fields keep desktop installs from pulling them.
+        const shimNames = [
+            '@vscode/ripgrep-android-arm64',
+            '@deepseek-ai/node-addon-system-android-arm64',
+        ];
+        const optionalDependencies = { ...(j.optionalDependencies || {}) };
+        for (const name of shimNames) {
+            const shimPkg = path.join('$FULL_PKG', 'node_modules', name, 'package.json');
+            if (!fs.existsSync(shimPkg)) continue;
+            optionalDependencies[name] = JSON.parse(fs.readFileSync(shimPkg, 'utf8')).version;
+        }
+        if (Object.keys(optionalDependencies).length > 0) {
+            j.optionalDependencies = optionalDependencies;
+        }
+        j.bundleDependencies = [
+            ...new Set([
+                ...Object.keys(j.dependencies || {}),
+                ...Object.keys(optionalDependencies),
+            ]),
+        ];
         j.description = (j.description || '') + ' (vendored Termux build)';
         fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
     "
 
     # ensure bin.js runs with --expose-internals (HMR)
     BIN_JS="$FULL_PKG/lib/bin.js"
-    if [ -f "$BIN_JS" ] && ! head -1 "$BIN_JS" | grep -q -- "--expose-internals"; then
+    if [ -f "$BIN_JS" ] && ! grep -q -- "--expose-internals" <<<"$(head -1 "$BIN_JS")"; then
         NODE_BIN="$(command -v node)"
         { printf '#!%s --expose-internals\n' "$NODE_BIN"; tail -n +2 "$BIN_JS"; } > "$BIN_JS.new"
         mv "$BIN_JS.new" "$BIN_JS"

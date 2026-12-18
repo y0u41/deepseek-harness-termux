@@ -112,11 +112,11 @@ The only combination that has been **actually run end-to-end and fully self-chec
 | Architecture | `aarch64` | **arm64 only.** x86_64 unverified; the natives and NDK layout here are aarch64-only |
 | Android | **16** (SDK 36) | Unverified: Android 8–15 and 17+ |
 | Termux | `0.119.0-beta.3` | From F-Droid. Play Store build unverified (generally obsolete) |
-| Node.js | **v26.14.0** (ABI 147) | Requires ≥ **26.13.1** (upstream engines is `^24.22.3 \|\| >=26.13.1`; we only validate 26.x). Unverified: Node 20 / 22 / 24.x |
-| npm | `12.2.2` | |
+| Node.js | **v26.15.0** (ABI 147) | Requires ≥ **26.13.1** (upstream engines is `^24.22.3 \|\| >=26.13.1`; we only validate 26.x). Unverified: Node 20 / 22 / 24.x |
+| npm | `12.2.3` | |
 | pnpm | `12.18.0` | Needed for plugin management |
 | clang | `21.1.8` | Needed to compile the natives |
-| ripgrep | `15.2.0` (`+pcre2`) | |
+| ripgrep | `16.0.0` (`+pcre2`) | |
 | proot | Termux `proot` package | Sandbox runner |
 | dsh | **`0.3.0-rc.3`** | Patches were generated against this upstream source. Other versions **unverified** |
 | SELinux context | `u:object_r:app_data_file:s0:c20,c257,c512,c768` | Under this context `link(2)` is **denied everywhere** — see patch 02 |
@@ -159,14 +159,14 @@ package@version + dsh version). Its client bundle builds and loads on 0.3.0-rc.3
 |---|---|---|---|
 | 1 | **The sandbox is not a security boundary** (proot `enforcement: partial`) | The `read-only` policy is **not enforced**; the sandbox can see the whole host filesystem; uid is unchanged. Cannot stop the model from reading/writing `~/.ssh` or `~/.dsh/.credentials.yaml` | Rely on dsh's own approval mechanism. For real isolation use a remote Linux host or a separate device |
 | 2 | **Native compilation is fragile** | Any of clang / cmake / NDK sysroot / node headers / `common.gypi` failing aborts the build, and the error rarely names the real cause | `install.sh` does a two-phase install (`--ignore-scripts` first, compile only once the environment is ready); see [`troubleshooting.md` 3/4](troubleshooting.md); or use Plan B |
-| 3 | **dsh version drift** | `npm i -g @deepseek-ai/dsh` overwrites every patch and the shebang; the boot crash returns immediately. Upstream refactors make `patch` refuse to apply | **You must** re-run `bash install.sh` after any upgrade; watch for `[SKIP] ... inapplicable` in the output — that means patches need regenerating |
+| 3 | **dsh version drift** | `npm i -g @deepseek-ai/dsh` overwrites every patch and the shebang; the boot crash returns immediately. Upstream refactors make `patch` refuse to apply | **You must** re-run `bash install.sh` after any upgrade. The script now pins `0.3.0-rc.3` (overridable via `DSH_VERSION`) and applies patches with `-F0` exact matching: drift prints `[FAIL]`, and failures on 02/09/11/koffi abort instead of producing an install that prints success and crashes at boot |
 | 4 | **`link(2)` denied by SELinux everywhere** | Atomic writes for session persistence and workspace archiving fail (`EACCES`/`EPERM`) | Patch 02 falls back to a same-filesystem atomic `rename(2)` (verified working). **Note:** atomicity only holds if workspace and `DSH_HOME` are on the same filesystem |
 | 5 | **`/sdcard` is FUSE** | No hard links, no exec bit, no symlinks, case-insensitive, different `rename` semantics | Keep `DSH_HOME` and workspaces on internal storage (`$HOME`). `healthcheck.sh` section 8 measures it and `FAIL`s if you cross the line |
 | 6 | **Android 12+ phantom process killer** | Background `node` may be reaped — "it worked, then suddenly the connection dropped" | `termux-wake-lock` plus Settings → Apps → Termux → Battery → Unrestricted. Reduces the chance only; cannot be disabled |
 | 7 | **Document preview/conversion unavailable** | docx / xlsx / pptx / pdf preview and conversion fail (`libreoffice-kit` needs `libreoffice`) | None. Installing `libreoffice` on Termux is effectively impossible; use proot Ubuntu for this |
 | 8 | **aarch64 only** | x86_64 / armv7 devices cannot use these natives or the NDK layout | None. Use proot Ubuntu (has linux-arm64-gnu prebuilds) |
 | 9 | **Sensitive to the Node major version** | Node < 26.13.1 unverified; `internal/modules/*` changed shape around 24.12, patch 09's fallback assumes 24.9+, and 0.3 raises the floor to 26.13.1 | Use `pkg install nodejs` (26.x); rebuild the natives via `install.sh` after a Node major upgrade |
-| 10 | **Large install footprint** | Full dsh is ~**750 MB** (includes `@img/sharp-wasm32` WASM artifacts); `~/.dsh` ~8 MB | Cannot be meaningfully reduced; low-storage devices should use Plan B's layered variant |
+| 10 | **Large install footprint** | Full dsh is ~**590 MB** (586 MB measured on this device; includes `@img/sharp-wasm32` WASM artifacts); `~/.dsh` starts at ~8 MB and grows with plugins (286 MB with plugins here, 258 MB of it `profiles`) | Cannot be meaningfully reduced; low-storage devices should use Plan B's layered variant |
 | 11 | **Auth cookie is `SameSite=Strict`** | Opening the Web UI via an external app handoff yields 401 | Paste the URL into the address bar manually, or reload once. No `SameSite=Lax` patch is shipped (that would weaken CSRF protection) |
 
 ---

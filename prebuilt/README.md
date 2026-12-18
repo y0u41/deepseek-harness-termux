@@ -83,7 +83,7 @@ natives (npm re-extracts `dsh` first).
 
 - Termux on **arm64** (aarch64) — this package ships android-arm64 binaries
   only
-- Node.js `>= 24.9.0` (that is `@deepseek-ai/dsh`'s own `engines` field)
+- Node.js `>= 26.13.1` (the supported branch of dsh's `engines`; patch 09's boot fallback targets Node 26's internal module map, verified on v26.15.0)
 - `patch` (`pkg install patch`) — used by the layered variant to apply the
   source patches
 

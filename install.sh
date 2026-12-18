@@ -925,7 +925,8 @@ fi
 
 # flock (session write lease) — android-arm64 N-API addon via the platform shim
 _FLOCK_SMOKE="$(mktemp "${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}/dsh-flock.XXXXXX")"
-if (cd "$DSH_DIR" && node --input-type=module -e "import { tryLockExclusive } from '@deepseek-ai/node-addon-system/flock'; import { openSync, closeSync } from 'node:fs'; const fd = openSync('$_FLOCK_SMOKE', 'w'); await tryLockExclusive(fd); closeSync(fd); console.log('ok')" 2>/dev/null | grep -q ok); then
+_FLOCK_OUT="$(cd "$DSH_DIR" && node --input-type=module -e "import { tryLockExclusive } from '@deepseek-ai/node-addon-system/flock'; import { openSync, closeSync } from 'node:fs'; const fd = openSync('$_FLOCK_SMOKE', 'w'); await tryLockExclusive(fd); closeSync(fd); console.log('ok')" 2>/dev/null || true)"
+if grep -q ok <<<"$_FLOCK_OUT"; then
     echo "  flock: OK"
 else
     echo "  [WARN] flock android-arm64 addon failed — session writes may fail"
@@ -939,7 +940,7 @@ if [ "$(uname -o)" = "Android" ] && command -v proot >/dev/null 2>&1; then
 const { LocalSandboxProvider } = require('$DSH_DIR/node_modules/@deepseek-ai/dsh-sandbox-local');
 console.log('loaded');
 " 2>&1)
-    if echo "$SANDBOX_TEST" | grep -q "loaded"; then
+    if grep -q "loaded" <<<"$SANDBOX_TEST"; then
         echo "    proot runner: registered"
     else
         echo "    proot runner: module load issue"
@@ -953,7 +954,7 @@ fi
 #    with --expose-internals (required by HMR) — works in ANY shell, even
 #    inside scripts. Same trick the prebuilt (Plan B) packages use.
 DSH_BIN_JS="$DSH_DIR/lib/bin.js"
-if [ -f "$DSH_BIN_JS" ] && ! head -1 "$DSH_BIN_JS" | grep -q -- "--expose-internals"; then
+if [ -f "$DSH_BIN_JS" ] && ! grep -q -- "--expose-internals" <<<"$(head -1 "$DSH_BIN_JS")"; then
     NODE_BIN="$(command -v node)"
     { printf '#!%s --expose-internals\n' "$NODE_BIN"; tail -n +2 "$DSH_BIN_JS"; } > "$DSH_BIN_JS.new"
     mv "$DSH_BIN_JS.new" "$DSH_BIN_JS"

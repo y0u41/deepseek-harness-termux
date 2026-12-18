@@ -11,12 +11,26 @@
 
 ## 安装 — 两种模式
 
-### 全量模式(完全自包含,约 57MB)— 推荐
+> ⚠️ **尚未发布包含预编译 tarball 的 Release**,因此下方的
+> `releases/latest/download/...` 链接暂时无效。请先在可用的安装上用
+> `bash scripts/build-prebuilt.sh` 打出 tarball,再本地安装为
+> `npm i -g ./dsh-termux-full.tgz`。
+
+### 全量模式(完全自包含,约 110MB)— 推荐
 
 ```bash
 npm i -g ./dsh-termux-full.tgz
 dsh web
 ```
+
+> **本模式不需要 setup 步骤** —— 包内包含完整打过补丁的 dsh,`dsh` 直接链接到
+> `lib/bin.js`,不会运行任何生命周期脚本。受 npm 12 影响的是下方的精简模式。
+>
+> **npm 12 及以上:精简模式必须运行 `dsh-termux-setup`。** npm 12 默认不执行依赖的
+> `postinstall`,除非被加入 `allowScripts` 白名单,而且它仍然以 0 退出 —— 所以只执行
+> `npm i -g` 会留下一个空包(`dsh: command not found`)。`dsh-termux-setup` 是普通
+> bin,一定会被执行;`dsh` 启动器在发现部署缺失时也会自动执行 setup,因此通常只运行
+> `dsh` 也够用。
 
 把**整个打过补丁的 dsh + node_modules**(含原生模块与 sharp wasm)打包成一个
 自包含产物,普通 `npm i -g` 即可,无需 postinstall。与参考的 `dsh-termux` 包
@@ -31,26 +45,34 @@ dsh-termux-setup   # npm 12 起必须显式执行，postinstall 默认被拦截
 dsh web
 ```
 
-postinstall 从 npm registry 拉取 `@deepseek-ai/dsh`(npmjs→npmmirror 自动回退)、
-应用内置补丁、放入预编译原生模块。产物小;安装时需要联网。仅当在意 ~57MB
-下载体积时选择此模式。
+`dsh-termux-setup` 从 npm registry 拉取 `@deepseek-ai/dsh`(npmjs→npmmirror 自动
+回退)、应用内置补丁、放入预编译原生模块。产物小;安装时需要联网。仅当在意
+~110MB 下载体积时选择此模式。
 
-## postinstall 做的事(精简模式)
+## `dsh-termux-setup` 做的事(精简模式)
+
+顺序很重要:`npm install` 在 dsh 目录内会执行 `reify()`,删掉所有不在 dsh 依赖树
+中的包 —— 包括下面的平台 shim。所以凡是通过 npm 安装的东西都必须在写 shim **之前**
+完成。
 
 1. `npm install -g --ignore-scripts @deepseek-ai/dsh@<固定版本>`(只下载,不编译;registry 失败会自动回退 npmjs → npmmirror)
-2. 应用 `patches/` 里的 Android 源码补丁
-3. 放入预编译原生模块:
+2. `npm install --no-save --package-lock=false --ignore-scripts @img/sharp-wasm32`
+   (sharp 的 WebAssembly 回退——attachment 插件在 android-arm64 上启动必需)
+3. 应用 `patches/` 里的 Android 源码补丁(`-F0` 精确匹配,不做模糊匹配);关键补丁失败会中止安装
+4. 放入预编译原生模块:
    - `node-pty/build/Release/pty.node`
    - `koffi/build/koffi/android_arm64/koffi.node`
-4. 安装 `@img/sharp-wasm32`(sharp 的 WebAssembly 回退——attachment 插件在 android-arm64 上启动必需)
-5. 修改 `dsh/lib/bin.js` 的 shebang,让 `dsh` 命令自动带上 `--expose-internals`(HMR 插件需要)
+   - `@deepseek-ai/node-addon-system-android-arm64`(flock shim)
+   - `@vscode/ripgrep-android-arm64`(rg shim)
+5. 验证原生模块可加载,最后运行 `dsh --version` 作为最终检查
+6. 修改 `dsh/lib/bin.js` 的 shebang,让 `dsh` 命令自动带上 `--expose-internals`(HMR 插件需要)
 
 整个流程幂等——重复安装会重新应用补丁并重新放置原生模块(npm 会先重新解包 `dsh`)。
 
 ## 环境要求
 
 - **arm64(aarch64)** 的 Termux——本包只提供 android-arm64 二进制
-- Node.js `>= 24.9.0`(即 `@deepseek-ai/dsh` 自身的 engines)
+- Node.js `>= 26.13.1`(dsh `engines` 中受支持的分支;补丁 09 的启动回退依赖 Node 26 的内部模块表,已在 v26.15.0 验证)
 - `patch`(`pkg install patch`)——精简模式应用源码补丁时需要
 
 ## 维护者:重建预编译包

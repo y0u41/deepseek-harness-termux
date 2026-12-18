@@ -4,6 +4,37 @@
 补丁发布号递增表示"同一上游 dsh 版本上的仓库更新"；上游在同一 minor 内推进 RC（rc.3 → rc.5）
 时前缀 `0.2.2` 不变，只递增发布号。升级方式见 README 的「升级与卸载」。
 
+## v0.3.0-termux.3 — 2026-12-18
+
+同一上游 `@deepseek-ai/dsh@0.3.0-rc.3` 上的审计修复版，不改变补丁与运行时适配。
+
+### 修复
+
+- **清理 CI 的 6 个 shellcheck SC2337 warning**（`install.sh`、`healthcheck.sh`、
+  `scripts/build-prebuilt.sh`）：不再用 `cmd | grep -q`（在 `set -o pipefail` 下
+  会因 SIGPIPE 误报），改为先捕获输出再做字符串判断；`shellcheck -S warning -x`
+  现在零告警。
+- **修复方案 B 全量 tarball 的两个实际安装缺陷**（首次做真机 `npm i -g` 验证时暴露）：
+  - `@vscode/ripgrep-android-arm64` 与 `@deepseek-ai/node-addon-system-android-arm64`
+    是 `install.sh` 注入的额外 shim，未出现在上游依赖图里，npm reify 会去 registry
+    拉取并 404 失败。构建全量包时把它们写入 `optionalDependencies` 与
+    `bundleDependencies`，让 npm 作为 bundled 依赖保留。
+  - ripgrep shim 原本是指向系统 `rg` 的绝对符号链接，npm 安装 tarball 时会剥离
+    越界符号链接；构建时改为写入一个可执行 wrapper 脚本。
+- **文档与实测环境同步**：README/README.en 的 Node/npm/rg 版本（v26.15.0 /
+  12.2.3 / 16.0.0）与体积（dsh ~590 MB、`~/.dsh` 含插件 ~286 MB）；prebuilt
+  README 的 Node 门槛统一为 `>=26.13.1`；`troubleshooting.md` 与 README.en
+  的限制条目从过时的 `[SKIP] ... inapplicable` 更新为 `[FAIL]` + 关键补丁中止；
+  `prebuilt/README.zh-CN.md` 与英文版同步（npm 12 说明、安装顺序、sharp 步骤）。
+
+### 验证
+
+- `bash -n`、`node --check`、`shellcheck -S warning -x` 全部通过；
+  `healthcheck.sh` 仍为 **40 passed / 6 warnings / 0 failures**。
+- 重建方案 B 两个 tarball：layered 361 KB；full 116 MB。全量包解压后验证
+  `dsh --version`、`@vscode/ripgrep` 的 `rgPath`、sharp/node-pty/koffi 加载与
+  flock 探测；并在隔离 npm prefix 下完成 `npm i -g dsh-termux-full.tgz` 安装验证。
+
 ## v0.3.0-termux.2 — 2026-12-18
 
 上游适配版本从 `0.3.0-rc.1` 升级到 **`0.3.0-rc.3`**（npm `latest` tag，

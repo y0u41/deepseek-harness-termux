@@ -18,7 +18,7 @@
 | 维度 | Termux 原生 | proot Ubuntu | 封装 APK |
 |---|---|---|---|
 | 本质 | 直接在 Android/bionic 上跑 Node | 在 proot 里跑完整 Ubuntu/glibc，再跑 Node | Termux + 预置环境打包成 APK |
-| 安装体积 | ~750 MB（dsh）+ Termux 本身 | 1.5–3 GB（rootfs + Node + dsh） | 1–2 GB（含 rootfs 或 Termux 底包） |
+| 安装体积 | ~590 MB（dsh）+ Termux 本身 | 1.5–3 GB（rootfs + Node + dsh） | 1–2 GB（含 rootfs 或 Termux 底包） |
 | 首次安装耗时 | 5–15 分钟（本机编译原生模块） | 10–30 分钟（下载 rootfs + 安装） | 下载即用（几分钟） |
 | 原生模块 | **需本机编译**（node-pty / koffi） | 可用 Linux 预编译包，但需 ABI 匹配 | 预置好，不需编译 |
 | 性能开销 | **最低**（无中间层） | 中（ptrace 系统调用翻译，2–5× syscall 开销） | 与所选内核相同 |
