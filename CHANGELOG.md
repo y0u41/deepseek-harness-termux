@@ -4,6 +4,41 @@
 补丁发布号递增表示"同一上游 dsh 版本上的仓库更新"；上游在同一 minor 内推进 RC（rc.3 → rc.5）
 时前缀 `0.2.2` 不变，只递增发布号。升级方式见 README 的「升级与卸载」。
 
+## v0.3.0-termux.2 — 2026-12-18
+
+上游适配版本从 `0.3.0-rc.1` 升级到 **`0.3.0-rc.3`**（npm `latest` tag，
+2026-12-16 发布；`next` 已指向 `0.3.0-rc.4`，本轮按 `latest` 适配）。
+
+### 补丁变化（12 个补丁全部无需重生成）
+
+- 12 个补丁在 `0.3.0-rc.3` 上全部 `-F0` 精确命中，无需重新生成。
+- 对照 rc.1 → rc.3 的目标包源码：
+  - `dsh-app-boot/lib/index.js` 有较多改动（内联 yaml 改为外部依赖
+    `yaml`、新增 `migrateCuaBundle` 逻辑），补丁 09 命中的
+    `internalModules()` 区域未变，`profile-resolution-bootstrap.js` 同样不变。
+  - `dsh-subprocess-local` 仅源码注释变化，`lib/runner-launch-2f_K_dxk.js`
+    文件名与补丁 03 目标区域均未变。
+  - 其余目标包只有 `package.json` / README 版本号变化。
+- 原生依赖版本未变：`node-pty@1.2.0-beta.15`、`koffi@3.1.1`、
+  `@deepseek-ai/node-addon-system@0.1.2`，因此补丁 11、koffi 补丁与
+  prebuilt 原生二进制继续适用（本轮未重建 tarball）。
+- 上游 `engines` 未变（`^24.22.3 || >=26.13.1`），Node 门槛保持
+  Termux 侧 `>=26.13.1`。
+
+### 运行时验证（真机：Android 16 / SDK 36 / aarch64，Node 26.15.0）
+
+- `bash install.sh --force-reinstall` 全绿：12/12 补丁 `[APPLIED]`，
+  node-pty / koffi / flock / ripgrep shim 全部 OK，`dsh --version` 为 `0.3.0-rc.3`
+- `bash healthcheck.sh`：**40 passed / 6 warnings / 0 failures**
+  （6 条 warning 均为文档化的平台限制），profile 插件版本校验通过
+- `dsh web --no-open` 启动成功并打印 token URL，未带 token 的 HTTP 请求返回 401（预期）
+- `dsh-web-mobile@3.4.0-alpha.1` 的 exact-version 豁免已针对 `0.3.0-rc.3` 重新授予
+
+### 其他变更
+
+- 版本常量统一为 `0.3.0-rc.3`；仓库版本 `0.3.0-termux.2`。
+- 文档、CI、`patches/targets.json`、prebuilt pin 同步。
+
 ## v0.3.0-termux.1 — 2026-12-13
 
 上游适配版本从 `0.2.2-rc.5`（仍是 npm `latest`）升级到 **`0.3.0-rc.1`**

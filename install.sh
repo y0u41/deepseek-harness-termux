@@ -39,7 +39,7 @@ for arg in "$@"; do
             echo "                      upgrading from an older dsh-termux release)"
             echo ""
             echo "Environment:"
-            echo "  DSH_VERSION=<ver>   dsh version to install (default: 0.3.0-rc.1)"
+            echo "  DSH_VERSION=<ver>   dsh version to install (default: 0.3.0-rc.3)"
             echo "  DSH_SKIP_PRECHECK=1 skip environment validation (unsupported)"
             exit 0
             ;;
@@ -497,7 +497,7 @@ echo "==> [3/10] Installing @deepseek-ai/dsh globally (no scripts)..."
 # day upstream published a new version, every patch would fail to apply and the
 # user got an install that crashed at boot with a success exit code.
 # Override deliberately: DSH_VERSION=0.2.3 bash install.sh
-: "${DSH_VERSION:=0.3.0-rc.1}"
+: "${DSH_VERSION:=0.3.0-rc.3}"
 export DSH_VERSION
 case "$DSH_VERSION" in
     *[!0-9A-Za-z.+-]*)

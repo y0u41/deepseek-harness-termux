@@ -61,8 +61,8 @@ body:
     id: version
     attributes:
       label: dsh-termux 版本
-      description: 仓库 tag 或 `git -C <repo> describe --tags`（例如 v0.3.0-termux.1）
-      placeholder: v0.3.0-termux.1
+      description: 仓库 tag 或 `git -C <repo> describe --tags`（例如 v0.3.0-termux.2）
+      placeholder: v0.3.0-termux.2
 
   - type: textarea
     id: extra
