@@ -12,15 +12,13 @@ needed.
 
 ## Install — two variants
 
-> ⚠️ **No release with prebuilt tarballs has been published yet**, so the
-> `releases/latest/download/...` URLs below do not resolve. Build the tarballs
-> yourself first (`bash scripts/build-prebuilt.sh` on a working install), then
-> install them locally as `npm i -g ./dsh-termux-full.tgz`.
+Both tarballs are attached to the latest GitHub Release. You can also install a
+locally built tarball with `npm i -g ./dsh-termux-full.tgz`.
 
 ### Vendored (fully self-contained, ~110 MB) — recommended
 
 ```bash
-npm i -g ./dsh-termux-full.tgz
+npm i -g https://github.com/y0u41/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz
 dsh web
 ```
 
@@ -44,7 +42,7 @@ from the bundle quickly.
 ### Layered (small, ~360 KB)
 
 ```bash
-npm i -g ./dsh-termux.tgz
+npm i -g https://github.com/y0u41/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz
 dsh-termux-setup
 dsh web
 ```

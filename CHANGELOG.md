@@ -7,6 +7,9 @@
 ## v0.3.0-termux.3 — 2026-12-18
 
 同一上游 `@deepseek-ai/dsh@0.3.0-rc.3` 上的审计修复版，不改变补丁与运行时适配。
+本版本同时发布 GitHub Release 附件 `dsh-termux.tgz`（分层，361 KB）与
+`dsh-termux-full.tgz`（全量，116 MB），README / prebuilt README 的安装命令已改为
+直接从 Release 下载。
 
 ### 修复
 

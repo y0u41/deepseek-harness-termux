@@ -11,15 +11,13 @@
 
 ## 安装 — 两种模式
 
-> ⚠️ **尚未发布包含预编译 tarball 的 Release**,因此下方的
-> `releases/latest/download/...` 链接暂时无效。请先在可用的安装上用
-> `bash scripts/build-prebuilt.sh` 打出 tarball,再本地安装为
-> `npm i -g ./dsh-termux-full.tgz`。
+两个 tarball 都随最新的 GitHub Release 发布；也可以本地构建后用
+`npm i -g ./dsh-termux-full.tgz` 安装。
 
 ### 全量模式(完全自包含,约 110MB)— 推荐
 
 ```bash
-npm i -g ./dsh-termux-full.tgz
+npm i -g https://github.com/y0u41/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz
 dsh web
 ```
 
@@ -40,7 +38,7 @@ dsh web
 ### 精简模式(小,约 360KB)
 
 ```bash
-npm i -g ./dsh-termux.tgz
+npm i -g https://github.com/y0u41/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz
 dsh-termux-setup   # npm 12 起必须显式执行，postinstall 默认被拦截
 dsh web
 ```

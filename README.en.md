@@ -50,32 +50,33 @@ bash install.sh          # 5–15 min; compiles node-pty / koffi on device
 dsh web
 ```
 
-### Plan B — precompiled native modules (**not published yet**)
+### Plan B — precompiled native modules
 
-> ⚠️ No release with prebuilt tarballs has been published, so there is no
-> `npm i -g <url>` shortcut yet. Use Plan A. If you would rather not compile on
-> a second device, build the tarballs once on a working install:
-
-```bash
-# 1. get a working install (this compiles the natives once)
-bash install.sh
-# 2. package it into redistributable tarballs
-bash scripts/build-prebuilt.sh
-```
-
-That produces `dsh-termux.tgz` (layered, ~360 KB) and
-`dsh-termux-full.tgz` (vendored, ~110 MB). Install them on another arm64 device:
+The prebuilt tarballs are published as GitHub Release assets, so you can
+install without compiling anything on the device:
 
 ```bash
-# vendored: self-contained, nothing else to run
-npm i -g ./dsh-termux-full.tgz
+# vendored: self-contained, ready after install (~110 MB)
+npm i -g https://github.com/y0u41/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz
 dsh web
 
-# layered: npm 12 needs the extra step
-npm i -g ./dsh-termux.tgz
+# layered: small (~360 KB), npm 12 needs the extra step
+npm i -g https://github.com/y0u41/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz
 dsh-termux-setup
 dsh web
 ```
+
+If you prefer to build the tarballs yourself, install with Plan A first and package
+that working install:
+
+```bash
+bash install.sh
+bash scripts/build-prebuilt.sh
+npm i -g ./dsh-termux-full.tgz
+```
+
+That produces `dsh-termux.tgz` (layered, ~360 KB) and
+`dsh-termux-full.tgz` (vendored, ~110 MB).
 
 > **Why the layered variant needs `dsh-termux-setup`**: since npm 12, a
 > dependency's `postinstall` does not run unless it is allow-listed
