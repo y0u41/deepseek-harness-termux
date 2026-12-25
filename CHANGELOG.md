@@ -4,6 +4,34 @@
 补丁发布号递增表示"同一上游 dsh 版本上的仓库更新"；上游在同一 minor 内推进 RC（rc.3 → rc.5）
 时前缀 `0.2.2` 不变，只递增发布号。升级方式见 README 的「升级与卸载」。
 
+## v0.3.0-termux.4 — 2026-12-25
+
+上游适配版本从 `0.3.0-rc.3` 升级到 **`0.3.0-rc.4`**（npm `latest` tag，2026-12-17 发布；
+`next` 已指向 `0.3.0-rc.5`，本轮按 `latest` 适配）。
+
+### 补丁变化（12 个补丁全部无需重生成）
+
+- 12 个补丁在 `0.3.0-rc.4` 上全部 `-F0` 精确命中，无需重新生成。
+- 对照 rc.3 → rc.4 的目标包源码：除 `package.json` 的版本与依赖 pin 外，所有目标包
+  `lib` 源码逐字节相同；根包只有版本和 `@deepseek-ai/dsh-*` 依赖 pin 更新。
+- 原生依赖版本未变：`node-pty@1.2.0-beta.15`、`koffi@3.1.1`、
+  `@deepseek-ai/node-addon-system@0.1.2`；上游 `engines` 仍为
+  `^24.22.3 || >=26.13.1`。补丁 11、koffi 补丁与预编译原生二进制无需重生成/升级。
+
+### 运行时验证（真机：Android 16 / SDK 36 / aarch64，Node 26.15.1）
+
+- `bash install.sh --force-reinstall` 全绿：12/12 补丁 `[APPLIED]`，
+  node-pty / koffi / flock / ripgrep shim 全部 OK，`dsh --version` 为 `0.3.0-rc.4`
+- `bash healthcheck.sh`：**40 passed / 6 warnings / 0 failures**；profile 插件精确版本校验通过
+- `dsh-web-mobile@3.4.1` 的 exact-version 豁免已针对 `0.3.0-rc.4` 自动授予
+
+### 预编译包与文档
+
+- 重新构建 `dsh-termux.tgz`（分层，361 KB）与 `dsh-termux-full.tgz`（全量，116 MB），
+  `prebuilt/package.json` 版本 `0.3.0-termux.4`，`prebuilt/install.js` pin `0.3.0-rc.4`。
+- 版本常量统一为 `0.3.0-rc.4`；仓库版本 `0.3.0-termux.4`；README / README.en、docs、
+  troubleshooting、CI 与 issue 模板同步。
+
 ## v0.3.0-termux.3 — 2026-12-18
 
 同一上游 `@deepseek-ai/dsh@0.3.0-rc.3` 上的审计修复版，不改变补丁与运行时适配。

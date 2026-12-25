@@ -39,7 +39,7 @@ for arg in "$@"; do
             echo "                      upgrading from an older dsh-termux release)"
             echo ""
             echo "Environment:"
-            echo "  DSH_VERSION=<ver>   dsh version to install (default: 0.3.0-rc.3)"
+            echo "  DSH_VERSION=<ver>   dsh version to install (default: 0.3.0-rc.4)"
             echo "  DSH_SKIP_PRECHECK=1 skip environment validation (unsupported)"
             exit 0
             ;;
@@ -497,7 +497,7 @@ echo "==> [3/10] Installing @deepseek-ai/dsh globally (no scripts)..."
 # day upstream published a new version, every patch would fail to apply and the
 # user got an install that crashed at boot with a success exit code.
 # Override deliberately: DSH_VERSION=0.2.3 bash install.sh
-: "${DSH_VERSION:=0.3.0-rc.3}"
+: "${DSH_VERSION:=0.3.0-rc.4}"
 export DSH_VERSION
 case "$DSH_VERSION" in
     *[!0-9A-Za-z.+-]*)
@@ -820,15 +820,16 @@ else
     echo "    $PLUGIN_CMD"
 fi
 
-# dsh 0.3.0 起对 profile 插件做 exact-version 校验。dsh-web-mobile 的 peer 仍写着
-# >=0.2.2-rc.1 <0.3.0-0，会被拒绝加载；本仓库的核心用途就是手机端 UI，所以这里
-# 显式授予精确版本豁免（仅对 该包@该版本 + $DSH_VERSION 生效），并把风险说清楚。
+# dsh 0.3.0 起对 profile 插件做 exact-version 校验。dsh-web-mobile 的 peer 依赖
+# （尤其是 @deepseek-ai/cordis）可能与当前 dsh 不一致，会被拒绝加载；本仓库的核心
+# 用途就是手机端 UI，所以这里显式授予精确版本豁免（仅对 该包@该版本 + $DSH_VERSION
+# 生效），并把风险说清楚。
 MOBILE_PKG="$WEB_PROFILE_DIR/node_modules/dsh-web-mobile/package.json"
 if [ -f "$MOBILE_PKG" ]; then
     MOBILE_VER="$(node -p "require('$MOBILE_PKG').version" 2>/dev/null || true)"
     if [ -n "$MOBILE_VER" ] && node --expose-internals "$DSH_DIR/lib/bin.js" plugin --profile web allow-version "dsh-web-mobile@$MOBILE_VER" --dsh-version "$DSH_VERSION" --accept-risk >/dev/null 2>&1; then
         echo "  [OK] dsh-web-mobile@$MOBILE_VER 已获精确版本豁免（dsh $DSH_VERSION）"
-        echo "  [WARN] 该插件仍声明 <0.3.0-0；若移动端布局异常，等上游发布 0.3 兼容版"
+        echo "  [WARN] 该插件的 peer 依赖未必覆盖当前 dsh；若移动端布局异常，请更新或等待上游兼容版"
     fi
 fi
 
