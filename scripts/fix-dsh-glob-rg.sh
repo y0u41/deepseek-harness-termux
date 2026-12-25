@@ -28,7 +28,7 @@ if [ -z "${DSH_ROOT:-}" ]; then
     DSH_ROOT="/data/data/com.termux/files/usr/lib/node_modules/@deepseek-ai/dsh"
   fi
 fi
-RG_SYSTEM="${RG_SYSTEM:-/data/data/com.termux/files/usr/bin/rg}"
+RG_SYSTEM="${RG_SYSTEM:-${PREFIX:-/data/data/com.termux/files/usr}/bin/rg}"
 
 [ -x "$RG_SYSTEM" ] || { echo "system rg not found at $RG_SYSTEM" >&2; exit 1; }
 # Only require the top-level node_modules: Part 1 creates node_modules/@vscode itself.
@@ -41,7 +41,7 @@ cat > "$SHIM/package.json" <<'EOF'
 {
   "name": "@vscode/ripgrep-android-arm64",
   "version": "1.18.0",
-  "description": "Termux shim: resolves rgPath to the system ripgrep (/data/data/com.termux/files/usr/bin/rg); @vscode/ripgrep has no android platform package.",
+  "description": "Termux shim: resolves rgPath to the system ripgrep; @vscode/ripgrep has no android platform package.",
   "license": "MIT",
   "bin": { "rg": "bin/rg" }
 }
@@ -54,11 +54,19 @@ PLUGIN_DIR="$DSH_ROOT/node_modules/@deepseek-ai/dsh-util-ripgrep"
 [ -d "$PLUGIN_DIR" ] || { echo "plugin not found: $PLUGIN_DIR" >&2; exit 1; }
 PATCH="$(cd "$(dirname "$0")" && pwd)/../patches/08-dsh-tool-fs-search-android-rg.patch"
 [ -f "$PATCH" ] || { echo "patch file not found: $PATCH" >&2; exit 1; }
-if (cd "$PLUGIN_DIR" && patch -p1 --dry-run --forward < "$PATCH" > /dev/null 2>&1); then
-  (cd "$PLUGIN_DIR" && patch -p1 --forward < "$PATCH")
-  echo "[2/2] plugin patched"
+if (cd "$PLUGIN_DIR" && patch -p1 -F0 --dry-run --forward < "$PATCH" > /dev/null 2>&1); then
+  if (cd "$PLUGIN_DIR" && patch -p1 -F0 --forward < "$PATCH") \
+      && (cd "$PLUGIN_DIR" && patch -p1 -F0 --dry-run --reverse < "$PATCH" > /dev/null 2>&1); then
+    echo "[2/2] plugin patched"
+  else
+    echo "[2/2] patch apply/verify failed — refusing to report success" >&2
+    exit 1
+  fi
+elif (cd "$PLUGIN_DIR" && patch -p1 -F0 --dry-run --reverse < "$PATCH" > /dev/null 2>&1); then
+  echo "[2/2] plugin already patched"
 else
-  echo "[2/2] plugin already patched or patch inapplicable (dsh version changed?)"
+  echo "[2/2] patch inapplicable (dsh version changed?) — refusing to report success" >&2
+  exit 1
 fi
 
 node --check "$PLUGIN_DIR/lib/index.js"

@@ -82,8 +82,9 @@ That produces `dsh-termux.tgz` (layered, ~360 KB) and
 > dependency's `postinstall` does not run unless it is allow-listed
 > (`allowScripts`) — and npm still exits 0. A bare `npm i -g` leaves an
 > "installed" package with no dsh inside (`dsh: command not found`).
-> `dsh-termux-setup` is an explicit bin that always runs; the `dsh` launcher
-> also self-bootstraps when the deployment is missing.
+> `dsh-termux-setup` is an explicit bin that always runs; the `dsh-termux`
+> launcher also self-bootstraps when the deployment is missing (`dsh` itself
+> does not exist until setup completes).
 
 See [`prebuilt/README.md`](prebuilt/README.md).
 
@@ -132,12 +133,13 @@ The only combination that has been **actually run end-to-end and fully self-chec
 - Any dsh version other than 0.3.0-rc.4
 - The Play Store build of Termux
 
-**Mobile plugin version compatibility**: the current `dsh-web-mobile@3.4.1` has raised its
-`@deepseek-ai/dsh-*` peers to `>=0.3.0-rc.1 <0.4.0-0`, but its `@deepseek-ai/cordis` peer is
-still `^4.1.0`. `install.sh` still grants an exact-version exemption for the version actually
-installed and prints a warning (scoped to that package@version + dsh version). If the mobile
-layout misbehaves, update the plugin or wait for a fully compatible upstream release and
-reinstall it.
+**Mobile plugin version compatibility**: the current `dsh-web-mobile@3.4.1` declares its
+`@deepseek-ai/dsh-*` peers as `>=0.3.0-rc.1 <0.4.0-0`, which matches `dsh 0.3.0-rc.4`; its
+`@deepseek-ai/cordis` peer `^4.1.0` is also satisfied by the `~4.2.1` bundled with dsh
+(and dsh's compatibility check only inspects `engines.dsh` or `@deepseek-ai/dsh*` peers,
+not the `cordis` peer). `install.sh` evaluates the actually installed plugin with the same
+rule and grants no exemption when it matches; only a genuine mismatch prints a warning and
+an explicit `allow-version` command.
 
 ---
 
@@ -187,7 +189,7 @@ Measured (Android 16 / SDK 36 / arm64):
 |---|---|
 | Command execution (`read-only` / `workspace-write`) | ✅ exit 0 |
 | Write inside workspace and read back | ✅ |
-| `/tmp` redirect to `$PREFIX/tmp` | ✅ |
+| `/tmp` redirect to `$PREFIX/tmp` | ⚠️ only in `workspace-write` mode, and `$PREFIX/tmp` must already exist (this repo does not create it) |
 | **Is the `read-only` policy enforced?** | ❌ **No** — the write still succeeded |
 | **Host filesystem visibility** | ❌ **Fully visible** |
 | **Process identity** | ❌ `uid` identical to host |
@@ -215,7 +217,7 @@ The Android 12+ phantom process killer cannot be disabled; only `termux-wake-loc
 
 Generating `diff -u` patches against `@deepseek-ai/dsh` **0.3.0-rc.4** means any upstream refactor can make `patch` refuse to apply. This is not fixable — it is the inherent cost of patching someone else's package.
 
-Profile plugins are pinned to the dsh version as well: packages you installed into `~/.dsh/profiles/*` (e.g. `@deepseek-ai/dsh-subagent-codex` → `@deepseek-ai/dsh-tool-subagent`) declare exact dsh requirements, and dsh disables the mismatching ones at boot (`disabling profile plugin row ... incompatible with dsh ...`). `install.sh` never touches the profile, so bump those dependencies together with dsh and run `pnpm install` — symptoms and steps are in `troubleshooting.md` §17.
+Profile plugins are pinned to the dsh version as well: packages you installed into `~/.dsh/profiles/*` (e.g. `@deepseek-ai/dsh-subagent-codex` → `@deepseek-ai/dsh-tool-subagent`) declare exact dsh requirements, and dsh disables the mismatching ones at boot (`disabling profile plugin row ... incompatible with dsh ...`). `install.sh` only installs `dsh-web-mobile` into the web profile and leaves your other plugins alone, so bump those dependencies together with dsh and run `pnpm install` — symptoms and steps are in `troubleshooting.md` §17.
 
 ---
 
@@ -256,7 +258,7 @@ Profile plugins are pinned to the dsh version as well: packages you installed in
 | [`07-sandbox-local-proot-runner.patch`](patches/07-sandbox-local-proot-runner.patch) | `dsh-sandbox-local` | Adds `proot` to the Android chain with `enforcement: partial`; redirects `/tmp` to `$PREFIX/tmp` |
 | [`08-dsh-tool-fs-search-android-rg.patch`](patches/08-dsh-tool-fs-search-android-rg.patch) | `dsh-util-ripgrep` | `require.resolve()` + system-rg fallback; `@vscode/ripgrep` has no android-arm64 package (see [`docs/termux-ripgrep-fix.md`](docs/termux-ripgrep-fix.md)) |
 | [`09-app-boot-expose-internals.patch`](patches/09-app-boot-expose-internals.patch) | `dsh-app-boot` | `internalModules()` tries `--expose-internals` first, then the native addon |
-| [`10-inspector-worker-expose-internals.patch`](patches/10-inspector-worker-expose-internals.patch) | `dsh-experimental-inspector` | Worker `execArgv` `[]` → `["--expose-internals"]` (workers do not inherit parent flags) |
+| [`10-inspector-worker-expose-internals.patch`](patches/10-inspector-worker-expose-internals.patch) | `dsh-experimental-inspector` | Worker `execArgv` `[]` → `["--expose-internals"]` (Node workers normally inherit the parent's `execArgv`; upstream explicitly set `[]`, dropping the flag. This patch only affects the optional inspector package and is not required for `dsh web` boot) |
 | [`11-node-addon-system-flock-android.patch`](patches/11-node-addon-system-flock-android.patch) | `node-addon-system` | `flock.js` accepts the `android` platform; with install.sh step 5d compiling the android-arm64 `system.node`, session write locks no longer throw `ERR_FLOCK_UNSUPPORTED_PLATFORM` |
 | [`koffi-statx.patch`](patches/koffi-statx.patch) | `koffi` | Conditionally compiles out `statx()`, absent from bionic |
 
@@ -290,6 +292,36 @@ Covers:
 
 ---
 
+## Upgrade and uninstall
+
+**After upgrading dsh** (`npm i -g @deepseek-ai/dsh@<new version>`) you must re-run the installer, otherwise every patch is lost:
+
+```bash
+bash install.sh              # re-installs the pinned 0.3.0-rc.4
+DSH_VERSION=0.2.3 bash install.sh   # trying another version: only if the patches apply cleanly; otherwise it aborts
+```
+
+`install.sh` now:
+- installs a **pinned version** (`DSH_VERSION`, default `0.3.0-rc.4`) instead of `@latest`
+- applies patches with `-F0` exact matching; drift prints `[FAIL]`; failures on 02/09/11/koffi **abort** instead of leaving an install that prints success and crashes at boot
+- runs `dsh --version` as the final gate before handing over
+
+**Don't forget plugins in the user profile**: plugins you installed under `~/.dsh/profiles/*`
+(e.g. `@deepseek-ai/dsh-subagent-codex` → `@deepseek-ai/dsh-tool-subagent`) are pinned to the
+dsh version. If you upgrade dsh without bumping them, the startup log shows
+`disabling profile plugin row ... incompatible with dsh ...` and the feature is disabled.
+Steps are in [troubleshooting.md > 17](troubleshooting.md).
+
+**Uninstall**:
+
+```bash
+bash scripts/uninstall.sh --dry-run   # see what would be removed first
+bash scripts/uninstall.sh             # remove global dsh + alias, keep ~/.dsh
+bash scripts/uninstall.sh --purge     # also remove ~/.dsh (credentials, session history)
+```
+
+---
+
 ## Route comparison
 
 Native Termux vs proot Ubuntu vs a packaged APK — performance, footprint, sandboxing, maintenance cost, and how each of this repo's 11 problems behaves on each route: [`docs/comparison.md`](docs/comparison.md).
@@ -302,6 +334,7 @@ Native Termux vs proot Ubuntu vs a packaged APK — performance, footprint, sand
 deepseek-harness-termux/
 ├── README.md                  # Chinese primary document
 ├── README.en.md               # this file
+├── README.zh-CN.md            # legacy entry point (points to README.md)
 ├── troubleshooting.md         # symptom → cause → fix → is it really fixed?
 ├── healthcheck.sh             # post-install self-check
 ├── install.sh                 # idempotent installer with env validation
@@ -311,7 +344,16 @@ deepseek-harness-termux/
 │   └── termux-ripgrep-fix.md  # ripgrep fix details
 ├── patches/                   # 12 source patches (applied with patch -p1 per package)
 ├── prebuilt/                  # Plan B: precompiled deployment package
-└── scripts/                   # maintainer scripts (build prebuilt artifacts, …)
+│   ├── bin/                   # dsh-termux launcher and dsh-termux-setup
+│   ├── install.js             # Plan B installer
+│   ├── README.md / README.zh-CN.md
+│   └── package.json
+├── scripts/
+│   ├── build-prebuilt.sh      # build both release tarballs
+│   ├── check-consistency.js   # CI version / critical-patch mapping check
+│   ├── fix-dsh-glob-rg.sh     # standalone ripgrep resolver fix
+│   └── uninstall.sh           # uninstall (--purge also removes ~/.dsh)
+└── .github/workflows/ci.yml   # shellcheck + patch applicability + version consistency
 ```
 
 ---

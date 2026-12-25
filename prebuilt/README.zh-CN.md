@@ -27,8 +27,8 @@ dsh web
 > **npm 12 及以上:精简模式必须运行 `dsh-termux-setup`。** npm 12 默认不执行依赖的
 > `postinstall`,除非被加入 `allowScripts` 白名单,而且它仍然以 0 退出 —— 所以只执行
 > `npm i -g` 会留下一个空包(`dsh: command not found`)。`dsh-termux-setup` 是普通
-> bin,一定会被执行;`dsh` 启动器在发现部署缺失时也会自动执行 setup,因此通常只运行
-> `dsh` 也够用。
+> bin,一定会被执行;`dsh-termux` 启动器在发现部署缺失时也会自动执行 setup,因此全新安装后
+> 直接运行 `dsh-termux web` 也可以(`dsh` 命令本身要等 setup 完成、dsh 本体安装后才存在)。
 
 把**整个打过补丁的 dsh + node_modules**(含原生模块与 sharp wasm)打包成一个
 自包含产物,普通 `npm i -g` 即可,无需 postinstall。与参考的 `dsh-termux` 包
@@ -70,7 +70,7 @@ dsh web
 ## 环境要求
 
 - **arm64(aarch64)** 的 Termux——本包只提供 android-arm64 二进制
-- Node.js `>= 26.13.1`(dsh `engines` 中受支持的分支;补丁 09 的启动回退依赖 Node 26 的内部模块表,已在 v26.15.0 验证)
+- Node.js `>= 26.13.1`(dsh `engines` 中受支持的分支;补丁 09 的启动回退依赖 Node 26 的内部模块表,已在 v26.15.1 验证)
 - `patch`(`pkg install patch`)——精简模式应用源码补丁时需要
 
 ## 维护者:重建预编译包

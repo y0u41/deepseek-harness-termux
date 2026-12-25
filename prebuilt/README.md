@@ -30,8 +30,9 @@ dsh web
 > not run a dependency's `postinstall` unless it is allow-listed
 > (`allowScripts`), and it still exits 0 — so `npm i -g` alone leaves an empty
 > package behind (`dsh: command not found`). `dsh-termux-setup` is a plain bin,
-> always executed. The `dsh` launcher also runs the setup by itself when it
-> finds the deployment missing, so `dsh` alone usually suffices.
+> always executed. The `dsh-termux` launcher also runs the setup by itself when
+> it finds the deployment missing, so `dsh-termux web` alone works on a fresh
+> install (`dsh` itself does not exist until setup completes).
 
 Bundles the **entire patched dsh + node_modules** (natives and sharp's wasm
 included) — one self-contained artifact, one `npm i -g`, no compilation.
@@ -81,7 +82,7 @@ natives (npm re-extracts `dsh` first).
 
 - Termux on **arm64** (aarch64) — this package ships android-arm64 binaries
   only
-- Node.js `>= 26.13.1` (the supported branch of dsh's `engines`; patch 09's boot fallback targets Node 26's internal module map, verified on v26.15.0)
+- Node.js `>= 26.13.1` (the supported branch of dsh's `engines`; patch 09's boot fallback targets Node 26's internal module map, verified on v26.15.1)
 - `patch` (`pkg install patch`) — used by the layered variant to apply the
   source patches
 

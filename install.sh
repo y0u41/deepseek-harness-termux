@@ -100,12 +100,12 @@ preflight() {
     if ! command -v node >/dev/null 2>&1; then
         echo "  [WARN] node not found — will install nodejs-lts in step 0"
     else
-        local nv major minor
+        local nv major minor patch
         nv="$(node -v 2>/dev/null | sed 's/^v//')"
-        major="$(printf '%s' "$nv" | cut -d. -f1)"
-        minor="$(printf '%s' "$nv" | cut -d. -f2)"
-        if [ -z "$major" ] || [ "$major" -lt 26 ] 2>/dev/null \
-            || { [ "$major" -eq 26 ] && [ "${minor:-0}" -lt 13 ]; } 2>/dev/null; then
+        IFS=. read -r major minor patch _ <<< "$nv"
+        major="${major:-0}" minor="${minor:-0}" patch="${patch:-0}"
+        if [ "$major" -lt 26 ] 2>/dev/null \
+            || { [ "$major" -eq 26 ] && { [ "$minor" -lt 13 ] || { [ "$minor" -eq 13 ] && [ "$patch" -lt 1 ]; }; }; } 2>/dev/null; then
             echo "  [ERROR] Node $nv is too old (dsh 0.3 requires >= 26.13.1)."
             echo "          pkg install -y nodejs-lts   # then re-run this script"
             fatal=1
@@ -186,9 +186,13 @@ apply_patch() {
         return 2
     fi
     if (cd "$dir" && patch -p1 -F0 --dry-run --forward < "$patch" > /dev/null 2>&1); then
-        (cd "$dir" && patch -p1 -F0 --forward < "$patch" > /dev/null 2>&1)
-        echo "  [OK] $(basename "$patch") -> $(basename "$dir")"
-        return 0
+        if (cd "$dir" && patch -p1 -F0 --forward < "$patch" > /dev/null 2>&1) \
+            && (cd "$dir" && patch -p1 -F0 --dry-run --reverse < "$patch" > /dev/null 2>&1); then
+            echo "  [OK] $(basename "$patch") -> $(basename "$dir")"
+            return 0
+        fi
+        echo "  [FAIL] $(basename "$patch") — dry-run succeeded but actual apply/verify failed"
+        return 2
     fi
     if (cd "$dir" && patch -p1 -F0 --dry-run --reverse < "$patch" > /dev/null 2>&1); then
         echo "  [SKIP] $(basename "$patch") (already applied)"
@@ -511,7 +515,6 @@ NPM_MIRRORS=(
     "https://registry.npmjs.org"
     "https://registry.npmmirror.com"
 )
-NPM_LOG_FILE="${PREFIX:-/data/data/com.termux/files/usr}/tmp/dsh-npm-install.log"
 
 DSH_DIR="$(npm root -g)/@deepseek-ai/dsh"
 
@@ -535,8 +538,10 @@ elif [ -f "$DSH_DIR/package.json" ]; then
 fi
 
 if ! $DSH_INSTALL_OK; then
+NPM_LOG_FILE="$(mktemp "${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}/dsh-npm-install.XXXXXX")"
+trap 'rm -f "$NPM_LOG_FILE"' EXIT
 for _registry in "${NPM_MIRRORS[@]}"; do
-    echo "" > "$NPM_LOG_FILE"
+    : > "$NPM_LOG_FILE"
     # No `{ ...; }` group around the command: that made $! the PID of a bash
     # subshell, so the watchdog killed the subshell and left npm running as an
     # orphan, writing into the same global prefix while the next mirror's npm
@@ -688,7 +693,13 @@ fi
 KOFFI_DIR="$DSH_DIR/node_modules/koffi"
 KOFFI_OUT="$KOFFI_DIR/build/koffi/android_arm64/koffi.node"
 KOFFI_BUILD=false
-if apply_patch "$REPO_DIR/patches/koffi-statx.patch" "$KOFFI_DIR"; then
+KOFFI_RC=0
+apply_patch "$REPO_DIR/patches/koffi-statx.patch" "$KOFFI_DIR" || KOFFI_RC=$?
+if [ "$KOFFI_RC" -eq 2 ]; then
+    echo "  [ERROR] Critical patch koffi-statx.patch could not be applied."
+    echo "          Refusing to build an unpatched koffi; re-run with --force-reinstall."
+    exit 1
+elif [ "$KOFFI_RC" -eq 0 ]; then
     KOFFI_BUILD=true
 elif [ ! -f "$KOFFI_OUT" ]; then
     KOFFI_BUILD=true
@@ -820,17 +831,47 @@ else
     echo "    $PLUGIN_CMD"
 fi
 
-# dsh 0.3.0 起对 profile 插件做 exact-version 校验。dsh-web-mobile 的 peer 依赖
-# （尤其是 @deepseek-ai/cordis）可能与当前 dsh 不一致，会被拒绝加载；本仓库的核心
-# 用途就是手机端 UI，所以这里显式授予精确版本豁免（仅对 该包@该版本 + $DSH_VERSION
-# 生效），并把风险说清楚。
+# dsh 0.3.0 起对 profile 插件做 exact-version 校验：有 engines.dsh 时只看它，
+# 否则只检查 @deepseek-ai/dsh / @deepseek-ai/dsh-* 的 peer（忽略 cordis peer）。
+# 按同一规则实际评估 dsh-web-mobile；只有确实不满足时才告警并给出显式豁免方法，
+# 不再无条件授予精确版本豁免。
 MOBILE_PKG="$WEB_PROFILE_DIR/node_modules/dsh-web-mobile/package.json"
 if [ -f "$MOBILE_PKG" ]; then
-    MOBILE_VER="$(node -p "require('$MOBILE_PKG').version" 2>/dev/null || true)"
-    if [ -n "$MOBILE_VER" ] && node --expose-internals "$DSH_DIR/lib/bin.js" plugin --profile web allow-version "dsh-web-mobile@$MOBILE_VER" --dsh-version "$DSH_VERSION" --accept-risk >/dev/null 2>&1; then
-        echo "  [OK] dsh-web-mobile@$MOBILE_VER 已获精确版本豁免（dsh $DSH_VERSION）"
-        echo "  [WARN] 该插件的 peer 依赖未必覆盖当前 dsh；若移动端布局异常，请更新或等待上游兼容版"
-    fi
+    MOBILE_COMPAT="$(node -e '
+const fs = require("node:fs");
+const [pkgFile, runtime, dshDir] = process.argv.slice(1);
+const semver = require(require.resolve("semver", { paths: [dshDir] }));
+const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
+const engines = pkg.engines || {};
+const unmet = {};
+if (Object.hasOwn(engines, "dsh")) {
+  if (typeof engines.dsh !== "string" || !engines.dsh.trim() || !semver.satisfies(runtime, engines.dsh, { includePrerelease: true })) unmet["engines.dsh"] = engines.dsh;
+} else {
+  for (const [name, range] of Object.entries(pkg.peerDependencies || {})) {
+    if (name !== "@deepseek-ai/dsh" && !name.startsWith("@deepseek-ai/dsh-")) continue;
+    const r = ["workspace:^", "workspace:~", "workspace:*"].includes(range) ? runtime : range;
+    if (typeof range !== "string" || !range.trim() || !semver.satisfies(runtime, r, { includePrerelease: true })) unmet[name] = range;
+  }
+}
+if (Object.keys(unmet).length) console.log("UNMET " + pkg.version + " " + JSON.stringify(unmet));
+else console.log("OK " + pkg.version);
+' "$MOBILE_PKG" "$DSH_VERSION" "$DSH_DIR" 2>/dev/null || true)"
+    MOBILE_VER="${MOBILE_COMPAT#* }"
+    MOBILE_VER="${MOBILE_VER%% *}"
+    MOBILE_DETAIL="${MOBILE_COMPAT#* * }"
+    case "$MOBILE_COMPAT" in
+        OK\ *)
+            echo "  [OK] dsh-web-mobile@$MOBILE_VER 的 dsh requirements 满足 $DSH_VERSION（无需豁免）"
+            ;;
+        UNMET\ *)
+            echo "  [WARN] dsh-web-mobile@$MOBILE_VER 的 dsh requirements 不满足 $DSH_VERSION：${MOBILE_DETAIL:-$MOBILE_COMPAT}"
+            echo "         若移动端布局异常，请更新插件，或显式接受风险："
+            echo "         node --expose-internals \"$DSH_DIR/lib/bin.js\" plugin --profile web allow-version \"dsh-web-mobile@$MOBILE_VER\" --dsh-version \"$DSH_VERSION\" --accept-risk"
+            ;;
+        *)
+            echo "  [WARN] 无法评估 dsh-web-mobile 与 $DSH_VERSION 的兼容性（semver 或 package.json 不可读）"
+            ;;
+    esac
 fi
 
 # ── Step 8: Verify environment ───────────────────────────────────────────────

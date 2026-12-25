@@ -11,10 +11,10 @@
 #   - your shell rc files beyond the two alias lines install.sh added
 #
 # Usage:
-#   bash uninstall.sh              # remove dsh, keep ~/.dsh
-#   bash uninstall.sh --purge      # also delete ~/.dsh (asks first)
-#   bash uninstall.sh --dry-run    # print what would be removed
-#   bash uninstall.sh -y           # do not ask for confirmation
+#   bash scripts/uninstall.sh              # remove dsh, keep ~/.dsh
+#   bash scripts/uninstall.sh --purge      # also delete ~/.dsh (asks first)
+#   bash scripts/uninstall.sh --dry-run    # print what would be removed
+#   bash scripts/uninstall.sh -y           # do not ask for confirmation
 
 set -euo pipefail
 

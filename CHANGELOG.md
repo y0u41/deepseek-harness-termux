@@ -4,6 +4,33 @@
 补丁发布号递增表示"同一上游 dsh 版本上的仓库更新"；上游在同一 minor 内推进 RC（rc.3 → rc.5）
 时前缀 `0.2.2` 不变，只递增发布号。升级方式见 README 的「升级与卸载」。
 
+## v0.3.0-termux.5 — 2026-12-25
+
+同一上游 `@deepseek-ai/dsh@0.3.0-rc.4` 上的审计修复版，不改变 12 个补丁与上游 pin；
+重新构建并发布两个预编译包（均为 `0.3.0-termux.5`）。
+
+### 安装可靠性
+
+- `install.sh` / `prebuilt/install.js` / `scripts/fix-dsh-glob-rg.sh` 均改为实际应用补丁后用
+  `patch --dry-run --reverse` 复核；不再把静默失败/模糊匹配当成成功，漂移统一 `-F0`。
+- `install.sh` 把 `koffi-statx.patch` 纳入 critical 处理：无法应用时直接中止，不再用未打补丁
+  的源码继续编译或沿用旧二进制。
+- Node 预检（`install.sh`、`healthcheck.sh`、`prebuilt/install.js`）改为完整比较
+  `>=26.13.1`，不再接受 26.13.0；新增行为级 CI 断言。
+- npm 日志改为 `mktemp` 临时文件 + trap 清理，避免固定路径被覆盖或并发截断。
+- `dsh-web-mobile` 兼容性检查改用 dsh 同款 semver 规则（只看 `engines.dsh` / `@deepseek-ai/dsh*`
+  peer），满足时不再无故打印/授予 `allow-version` 豁免；仅真正不满足时给出警告和手动命令。
+
+### 文档与 CI
+
+- 修正移动端兼容性说明、`dsh`/`dsh-termux` 自举入口描述、英文升级与卸载整节、
+  `/tmp` 限制、worker `execArgv` 说明、11 个已知问题计数、Node 门槛与 issue 模板、
+  预编译 README 验证版本（v26.15.1）等。
+- 新增 `scripts/check-consistency.js`，CI 统一校验 dsh/仓库版本、文档、Node 门槛行为、
+  critical 补丁集合与脚本映射；工作流增加 `TERMUX_VERSION`。
+- `prebuilt/package.json` 版本更新为 `0.3.0-termux.5`；`dsh-termux.tgz` 与
+  `dsh-termux-full.tgz` 已重建并作为 v0.3.0-termux.5 Release 附件发布。
+
 ## v0.3.0-termux.4 — 2026-12-25
 
 上游适配版本从 `0.3.0-rc.3` 升级到 **`0.3.0-rc.4`**（npm `latest` tag，2026-12-17 发布；

@@ -141,7 +141,7 @@
 
 ---
 
-## 横向对比：本仓库遇到的 16 个问题，三条路各自如何
+## 横向对比：本仓库遇到的 11 个问题，三条路各自如何
 
 | 问题 | Termux 原生 | proot Ubuntu | 封装 APK |
 |---|---|---|---|
@@ -169,7 +169,7 @@
 4. **你不想碰编译工具链。** 需要 clang / cmake / NDK sysroot / node headers，缺一不可。
 5. **你需要文档预览/转换（docx/xlsx/pdf）。** 这里没有 `libreoffice`，走 proot Ubuntu。
 6. **你的设备不是 arm64。** 本仓库的原生产物与 NDK 布局只覆盖 aarch64。
-7. **你的 Node 主版本低于 24。** 未验证，且 `internal/modules/*` 的形状在老版本上不同。
+7. **你的 Node 低于 26.13.1。** 未验证，且 `internal/modules/*` 的形状在旧版本上不同。
 8. **你想用系统级 `apt` 装包。** Termux 是 `pkg`，包集合不同；复杂依赖（如 `libreoffice`）基本无解。
 
 ---

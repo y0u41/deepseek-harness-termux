@@ -81,7 +81,8 @@ if command -v node >/dev/null 2>&1; then
     NODE_V="$(node -v 2>/dev/null)"
     NODE_MAJOR="$(printf '%s' "${NODE_V#v}" | cut -d. -f1)"
     NODE_MINOR="$(printf '%s' "${NODE_V#v}" | cut -d. -f2)"
-    if [ "${NODE_MAJOR:-0}" -gt 26 ] 2>/dev/null || { [ "${NODE_MAJOR:-0}" -eq 26 ] && [ "${NODE_MINOR:-0}" -ge 13 ]; } 2>/dev/null; then
+    NODE_PATCH="$(printf '%s' "${NODE_V#v}" | cut -d. -f3 | tr -cd '0-9')"
+    if [ "${NODE_MAJOR:-0}" -gt 26 ] 2>/dev/null || { [ "${NODE_MAJOR:-0}" -eq 26 ] && { [ "${NODE_MINOR:-0}" -gt 13 ] || { [ "${NODE_MINOR:-0}" -eq 13 ] && [ "${NODE_PATCH:-0}" -ge 1 ]; }; }; } 2>/dev/null; then
         ok "Node $NODE_V (ABI $(node -p 'process.versions.modules' 2>/dev/null), $(node -p 'process.arch' 2>/dev/null))"
     else
         bad "Node $NODE_V is below dsh 0.3's requirement (>=26.13.1) — pkg install nodejs"

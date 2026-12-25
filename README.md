@@ -79,7 +79,8 @@ npm i -g ./dsh-termux-full.tgz
 > **为什么分层包需要单独一步 `dsh-termux-setup`**：从 npm 12 起，依赖包的 `postinstall`
 > 默认被 `allowScripts` 拦截，而 npm 仍然返回退出码 0。只跑 `npm i -g` 会得到一个
 > "安装成功"却没有任何 dsh 的目录（`dsh: command not found`）。`dsh-termux-setup` 是显式
-> 入口，任何 npm 版本都会执行；`dsh` 启动器发现部署缺失时也会自动补跑一次。
+> 入口，任何 npm 版本都会执行；`dsh-termux` 启动器发现部署缺失时也会自动补跑一次
+> （`dsh` 命令要等 setup 完成、dsh 本体安装后才存在）。
 
 详见 [`prebuilt/README.md`](prebuilt/README.md)。
 
@@ -133,11 +134,12 @@ kill "$(cat ~/.dsh-web.pid 2>/dev/null)"
 - dsh 0.3.0-rc.4 之外的任何版本
 - Google Play 版 Termux
 
-**移动端插件的版本兼容性**：当前 `dsh-web-mobile@3.4.1` 已将 `@deepseek-ai/dsh-*`
-的 peer 提升到 `>=0.3.0-rc.1 <0.4.0-0`，但 `@deepseek-ai/cordis` 的 peer 仍为
-`^4.1.0`。`install.sh` 安装后仍会自动为实际安装的版本授予精确版本豁免并打印警告
-（只对“该插件@该版本 + 该 dsh 版本”生效）。若移动端布局异常，可更新插件或等待
-上游发布完整兼容版后重装。
+**移动端插件的版本兼容性**：当前 `dsh-web-mobile@3.4.1` 声明
+`@deepseek-ai/dsh-*` peer 为 `>=0.3.0-rc.1 <0.4.0-0`，与 `dsh 0.3.0-rc.4` 匹配；其
+`@deepseek-ai/cordis` peer `^4.1.0` 也由 dsh 自带的 `~4.2.1` 满足（且 dsh 的兼容性检查
+只看 `engines.dsh` 或 `@deepseek-ai/dsh*` peer，不检查 `cordis` peer）。`install.sh`
+按同一规则评估实际安装的插件，满足时不授予豁免；仅在确实不满足时打印告警和手动
+`allow-version` 命令。
 
 ---
 
@@ -321,7 +323,7 @@ bash scripts/uninstall.sh --purge     # 连 ~/.dsh（凭据、会话历史）一
 
 ## 路线对比
 
-Termux 原生 / proot Ubuntu / 封装 APK 三条路的详细对比（性能、体积、沙箱、维护成本、以及本仓库 16 个问题在三条路上各自的表现）见 [`docs/comparison.md`](docs/comparison.md)。
+Termux 原生 / proot Ubuntu / 封装 APK 三条路的详细对比（性能、体积、沙箱、维护成本、以及本仓库 11 个问题在三条路上各自的表现）见 [`docs/comparison.md`](docs/comparison.md)。
 
 ---
 
@@ -331,6 +333,7 @@ Termux 原生 / proot Ubuntu / 封装 APK 三条路的详细对比（性能、�
 deepseek-harness-termux/
 ├── README.md                  # 本文件（中文主文档）
 ├── README.en.md               # English
+├── README.zh-CN.md            # 旧链接保留入口（指向 README.md）
 ├── troubleshooting.md         # 排错手册（现象 → 原因 → 方案 → 是否彻底解决）
 ├── healthcheck.sh             # 安装后自检
 ├── install.sh                 # 安装脚本（幂等，含环境校验）
@@ -339,9 +342,14 @@ deepseek-harness-termux/
 │   ├── comparison.md          # 三条路线对比
 │   └── termux-ripgrep-fix.md  # ripgrep 修复细节
 ├── patches/                   # 12 个源码补丁（在各包目录内 patch -p1）
-├── prebuilt/                  # 方案 B：预编译部署包（bin/ + install.js）
+├── prebuilt/                  # 方案 B：预编译部署包
+│   ├── bin/                   # dsh-termux 启动器与 dsh-termux-setup
+│   ├── install.js             # 方案 B 安装器
+│   ├── README.md / README.zh-CN.md
+│   └── package.json
 ├── scripts/
 │   ├── build-prebuilt.sh      # 构建两个发布 tarball
+│   ├── check-consistency.js   # CI 版本 / 关键补丁映射校验
 │   ├── fix-dsh-glob-rg.sh     # 单独修 ripgrep 解析
 │   └── uninstall.sh           # 卸载（--purge 连 ~/.dsh 一起）
 └── .github/workflows/ci.yml   # shellcheck + 补丁适用性 + 版本一致性

@@ -20,8 +20,9 @@
 //   - postinstall (npm <= 11 only)
 //   - `dsh-termux-setup` bin, which always works:
 //         npm i -g <tarball> && dsh-termux-setup
-// `bin/dsh` also self-bootstraps: if the deployment is missing it runs this
-// installer before starting dsh.
+// `bin/dsh` (installed as the `dsh-termux` command; `dsh` itself does not
+// exist until setup completes) also self-bootstraps: if the deployment is
+// missing it runs this installer before starting dsh.
 //
 // Everything is idempotent: re-running re-applies the patches and re-drops the
 // natives (npm re-extracts dsh first, which wipes the previous copies).
@@ -67,9 +68,15 @@ function npmHas(registry) {
   return registry ? ["--registry=" + registry] : [];
 }
 
+function nodeVersionSatisfies(version, minimum = MIN_NODE) {
+  const [maj, min, patch] = String(version).split(".").map(Number);
+  if (maj !== minimum[0]) return maj > minimum[0];
+  if (min !== minimum[1]) return min > minimum[1];
+  return patch >= minimum[2];
+}
+
 function checkPreflight() {
-  const [maj, min] = process.versions.node.split(".").map(Number);
-  if (maj < MIN_NODE[0] || (maj === MIN_NODE[0] && min < MIN_NODE[1])) {
+  if (!nodeVersionSatisfies(process.versions.node)) {
     console.error(`[ERROR] dsh needs Node.js >= ${MIN_NODE.join(".")} (found ${process.version}).`);
     console.error("        On Termux:  pkg install nodejs-lts   (then reopen the shell)");
     process.exit(1);
@@ -216,10 +223,17 @@ function main() {
     }
     // -F0: never let fuzz hide a drifted hunk. A patch that only applies with
     // fuzzy context is a patch that can land on the wrong lines.
-    if (tryRun("patch", ["-p1", "-F0", "--dry-run", "--forward"], { cwd: dir, input: fs.readFileSync(patch) }) !== null) {
-      tryRun("patch", ["-p1", "-F0", "--forward"], { cwd: dir, input: fs.readFileSync(patch) });
-      log("  [OK]", file);
-    } else if (tryRun("patch", ["-p1", "-F0", "--dry-run", "--reverse"], { cwd: dir, input: fs.readFileSync(patch) }) !== null) {
+    const patchInput = fs.readFileSync(patch);
+    if (tryRun("patch", ["-p1", "-F0", "--dry-run", "--forward"], { cwd: dir, input: patchInput }) !== null) {
+      const applied = tryRun("patch", ["-p1", "-F0", "--forward"], { cwd: dir, input: patchInput }) !== null;
+      const verified = applied && tryRun("patch", ["-p1", "-F0", "--dry-run", "--reverse"], { cwd: dir, input: patchInput }) !== null;
+      if (verified) {
+        log("  [OK]", file);
+      } else {
+        log("  [FAIL]", file, "(dry-run succeeded but actual apply/verify failed)");
+        failures.push(`${file}: patch command did not apply cleanly`);
+      }
+    } else if (tryRun("patch", ["-p1", "-F0", "--dry-run", "--reverse"], { cwd: dir, input: patchInput }) !== null) {
       log("  [SKIP]", file, "(already applied)");
     } else {
       log("  [FAIL]", file, "(inapplicable — upstream source drifted)");
@@ -408,4 +422,4 @@ if (IS_MAIN) {
   main();
 }
 
-module.exports = { main, DSH_VERSION, MIN_NODE };
+module.exports = { main, DSH_VERSION, MIN_NODE, nodeVersionSatisfies };

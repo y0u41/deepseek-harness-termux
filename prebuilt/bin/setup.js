@@ -8,8 +8,9 @@
 //
 //     npm i -g <tarball> && dsh-termux-setup
 //
-// `bin/dsh` also calls into this file when it cannot find the deployment, so
-// `dsh` alone is enough on a fresh install.
+// `bin/dsh` — installed as the `dsh-termux` bin — also calls into this file
+// when it cannot find the deployment, so `dsh-termux` alone is enough on a
+// fresh install (there is no `dsh` command until dsh itself is installed).
 
 "use strict";
 

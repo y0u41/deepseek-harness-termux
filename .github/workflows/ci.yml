@@ -1,10 +1,11 @@
 name: CI
 
-# 目标：在没有 Android 设备的 runner 上，拦住最容易回归的四类问题
+# 目标：在没有 Android 设备的 runner 上，拦住最容易回归的五类问题
 #   1. shell / JS 语法错误、明显的 shell 缺陷（shellcheck）
 #   2. 补丁与上游 dsh 版本脱钩（拉取 pin 版本的原始包，逐个 patch --dry-run -F0）
-#   3. 版本号在多处硬编码后不同步 / 悄悄退回 @latest
+#   3. 版本号、文档、Node 门槛在多处硬编码后不同步 / 悄悄退回 @latest
 #   4. 新增补丁文件但没有登记到 patches/targets.json（会被静默跳过）
+#   5. critical 补丁映射在 targets.json 与两个安装器之间不一致（失败被静默降级）
 
 on:
   push:
@@ -20,6 +21,7 @@ permissions:
 
 env:
   DSH_VERSION: "0.3.0-rc.4"
+  TERMUX_VERSION: "0.3.0-termux.5"
 
 jobs:
   syntax:
@@ -43,6 +45,7 @@ jobs:
           set -euo pipefail
           node --check prebuilt/install.js
           node --check prebuilt/bin/setup.js
+          node --check scripts/check-consistency.js
 
       - name: shellcheck
         run: |
@@ -57,22 +60,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: dsh 版本在各处一致
-        run: |
-          set -euo pipefail
-          fail=0
-          for f in install.sh prebuilt/install.js; do
-            if ! grep -q "$DSH_VERSION" "$f"; then
-              echo "::error file=$f::未出现 pin 的版本 $DSH_VERSION"
-              fail=1
-            fi
-          done
-          pin=$(node -p "require('./patches/targets.json').dshVersion")
-          if [ "$pin" != "$DSH_VERSION" ]; then
-            echo "::error file=patches/targets.json::dshVersion=$pin 与工作流 DSH_VERSION=$DSH_VERSION 不一致"
-            fail=1
-          fi
-          exit $fail
+      - name: 版本 / 文档 / critical 映射 / Node 门槛一致性
+        run: node scripts/check-consistency.js
 
       - name: 不允许悄悄退回 @latest
         run: |
@@ -82,15 +71,6 @@ jobs:
             exit 1
           fi
           echo "OK: 没有 @latest"
-
-      - name: Node 门槛一致（>=26.13.1）
-        run: |
-          set -euo pipefail
-          fail=0
-          grep -q '26, 13, 1\|26\.13\.1' prebuilt/install.js || { echo "::error file=prebuilt/install.js::Node 门槛不是 26.13.1"; fail=1; }
-          grep -q '>=26\.13\.1\|>= 26\.13\.1' prebuilt/package.json || { echo "::error file=prebuilt/package.json::engines 不是 >=26.13.1"; fail=1; }
-          grep -q '26\.13' healthcheck.sh || { echo "::error file=healthcheck.sh::Node 门槛未更新"; fail=1; }
-          exit $fail
 
       - name: 每个补丁都在 targets.json 里登记
         run: |
